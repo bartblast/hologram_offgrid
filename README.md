@@ -8,6 +8,8 @@ on a stop, freehand ink, and who else is looking at it right now - their pointer
 and a mark on the stop and the field they are editing. Everything but signing in works with
 the network off and syncs when it comes back.
 
+![Two browser windows on the same trip. Each lists six stops by day down the left, with pins and a route on the map, two people's ink, and the other person's pointer. On the right a stop is open with a remark on it; on the left that stop's row carries a mark showing who has it open.](.github/trip.png)
+
 It runs inside a Phoenix endpoint, and every page, component and layout in it is Hologram's.
 
 ## Status
