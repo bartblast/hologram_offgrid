@@ -20,6 +20,7 @@ defmodule Offgrid.Components.MemberList do
   alias Offgrid.Queries
 
   derived :grants, [RoleGrant], fn trip_id -> members_query(trip_id) end
+  derived :trip, Trip, fn trip_id -> Queries.trip(trip_id) end
   prop :present, :list, default: []
   prop :trip_id, :string
   prop :user_id, :string
@@ -29,7 +30,7 @@ defmodule Offgrid.Components.MemberList do
 
   def template do
     ~HOLO"""
-    {%for row <- rows(@grants, @present, @user_id, @trip_id)}
+    {%for row <- rows(@grants, @present, @user_id, @trip)}
       <div class="mrow">
         <i class={row.color}></i>{row.grant.user.name} <em>{role_label(row.grant.role)}</em>
 
@@ -48,8 +49,10 @@ defmodule Offgrid.Components.MemberList do
       </div>
     {/for}
 
-    {%if Auth.can?(@user_id, :grant_role, trip(@trip_id))}
-      <MemberInput cid="member_input" on_add={:add} target={@cid} />
+    {%if @trip}
+      {%if Auth.can?(@user_id, :grant_role, @trip)}
+        <MemberInput cid="member_input" on_add={:add} target={@cid} />
+      {/if}
     {/if}
     """
   end
@@ -57,14 +60,14 @@ defmodule Offgrid.Components.MemberList do
   # Granting a role somebody already holds keeps the grant they have, so adding twice is not an
   # error.
   def action(:add, params, component) do
-    Auth.grant_role(params.user, :member, trip(component.props.trip_id))
+    Auth.grant_role(params.user, :member, component.derived.trip)
 
     component
   end
 
   # Revokes every role the person holds on the trip, not just the one the row shows.
   def action(:remove, params, component) do
-    trip = trip(component.props.trip_id)
+    trip = component.derived.trip
 
     component.derived.grants
     |> Enum.filter(&(&1.user_id == params.user_id))
@@ -87,8 +90,8 @@ defmodule Offgrid.Components.MemberList do
   # extends member - this only works because Offgrid's roles form a chain. You and anyone
   # present right now carry your colour, and everyone else the hollow dot. Only somebody else's
   # row can be removed, and only by someone who may revoke roles.
-  defp rows(grants, present, user_id, trip_id) do
-    may_remove = Auth.can?(user_id, :revoke_role, trip(trip_id))
+  defp rows(grants, present, user_id, trip) do
+    may_remove = may_revoke?(user_id, trip)
 
     strongest =
       Enum.reduce(grants, %{}, fn grant, acc ->
@@ -113,12 +116,14 @@ defmodule Offgrid.Components.MemberList do
     end
   end
 
+  # Until the trip is in the browser's database, nobody may remove anyone.
+  defp may_revoke?(_user_id, nil), do: false
+
+  defp may_revoke?(user_id, trip), do: Auth.can?(user_id, :revoke_role, trip)
+
   defp stronger(%{role: :organizer} = held, _grant), do: held
 
   defp stronger(_held, %{role: :organizer} = grant), do: grant
 
   defp stronger(held, _grant), do: held
-
-  # The gate and the write both name the trip, and neither reads anything off it but its id.
-  defp trip(trip_id), do: %Trip{id: trip_id}
 end

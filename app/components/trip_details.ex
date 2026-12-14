@@ -59,7 +59,7 @@ defmodule Offgrid.Components.TripDetails do
           </div>
         </div>
 
-        {%if deletable?(@user_id, @trip_id)}
+        {%if deletable?(@user_id, @trip)}
           <div class="ed-foot">
             <button class="danger" type="button" $click="delete">Delete trip</button>
           </div>
@@ -88,8 +88,8 @@ defmodule Offgrid.Components.TripDetails do
   end
 
   # Organizers only. The server checks again when the batch lands.
-  defp deletable?(user_id, trip_id) do
-    Auth.can?(user_id, :delete, %Trip{id: trip_id})
+  defp deletable?(user_id, trip) do
+    Auth.can?(user_id, :delete, trip)
   end
 
   defp trip_query(trip_id), do: Queries.trip(trip_id)
