@@ -36,13 +36,9 @@ defmodule Offgrid.Components.Ink do
   prop :trip_id, :string
   prop :user_id, :string
 
-  state :box, :map
-  state :ink_color, :string
-  state :stroke, :list
-
-  def init(_props, component, _server) do
-    put_state(component, box: nil, ink_color: hd(@ink_colors), stroke: [])
-  end
+  state :box, :map, default: nil
+  state :ink_color, :string, default: hd(@ink_colors)
+  state :stroke, :list, default: []
 
   def template do
     ~HOLO"""

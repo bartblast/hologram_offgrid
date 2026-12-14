@@ -24,23 +24,12 @@ defmodule Offgrid.Pages.NewTripPage do
 
   middleware Offgrid.Middleware.RequireSession
 
-  state :basemap_id, :string
-  state :ends_on, :string
-  state :error, :string
-  state :invites, :list
-  state :name, :string
-  state :starts_on, :string
-
-  def init(_params, component, _server) do
-    put_state(component,
-      basemap_id: nil,
-      ends_on: "",
-      error: nil,
-      invites: [],
-      name: "",
-      starts_on: ""
-    )
-  end
+  state :basemap_id, :string, default: nil
+  state :ends_on, :string, default: ""
+  state :error, :string, default: nil
+  state :invites, :list, default: []
+  state :name, :string, default: ""
+  state :starts_on, :string, default: ""
 
   def template do
     ~HOLO"""

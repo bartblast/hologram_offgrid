@@ -26,9 +26,7 @@ defmodule Offgrid.Components.StopLayer do
   derived :trip, Trip, fn trip_id -> trip_query(trip_id) end
   prop :trip_id, :string
 
-  state :drag, :map
-
-  def init(_props, component, _server), do: put_state(component, :drag, nil)
+  state :drag, :map, default: nil
 
   def template do
     ~HOLO"""

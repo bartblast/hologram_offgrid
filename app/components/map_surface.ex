@@ -23,16 +23,12 @@ defmodule Offgrid.Components.MapSurface do
   prop :placing, :boolean
   prop :trip_id, :string
 
-  state :box, :map
-  state :pointer, :map
-  state :pointer_sent, :map
-  state :pointer_ticking, :boolean
+  state :box, :map, default: nil
+  state :pointer, :map, default: nil
+  state :pointer_sent, :map, default: nil
+  state :pointer_ticking, :boolean, default: false
 
-  def init(_props, component, _server) do
-    component
-    |> put_state(box: nil, pointer: nil, pointer_sent: nil, pointer_ticking: false)
-    |> put_action(:measure)
-  end
+  def init(_props, component, _server), do: put_action(component, :measure)
 
   # Measured on window resize: a window binding goes with the page, while a `$resize` on the
   # canvas fires once more as the element goes and lands on the next page.

@@ -34,14 +34,10 @@ defmodule Offgrid.Components.StopEditor do
   prop :tz_offset, :integer, default: 0
   prop :user_id, :string
 
-  state :draft, :string
-  state :draft_stop_id, :string
-
-  # Mounts in a page that is already loaded, so it needs init/2. The panel keeps its state from
-  # one stop to the next, so the comment draft remembers which stop it was typed under.
-  def init(_props, component) do
-    put_state(component, draft: "", draft_stop_id: nil)
-  end
+  # The panel keeps its state from one stop to the next, so the comment draft remembers which
+  # stop it was typed under.
+  state :draft, :string, default: ""
+  state :draft_stop_id, :string, default: nil
 
   def template do
     ~HOLO"""

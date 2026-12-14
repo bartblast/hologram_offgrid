@@ -22,13 +22,9 @@ defmodule Offgrid.Pages.LogInPage do
 
   middleware Offgrid.Middleware.GuestOnly
 
-  state :email, :string
-  state :error, :string
-  state :password, :string
-
-  def init(_params, component, _server) do
-    put_state(component, email: "", error: nil, password: "")
-  end
+  state :email, :string, default: ""
+  state :error, :string, default: nil
+  state :password, :string, default: ""
 
   def template do
     ~HOLO"""
