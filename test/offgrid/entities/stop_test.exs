@@ -6,8 +6,10 @@ defmodule Offgrid.Entities.StopTest do
   import Offgrid.FeatureHelpers, only: [create_trip: 0, create_user: 2]
 
   alias Hologram.Auth
+  alias Hologram.DB
   alias Hologram.Entity
   alias Offgrid.Entities.Stop
+  alias Offgrid.Entities.Trip
 
   @trip_id "035EiLoAjQkdyf7MaSTYMe"
 
@@ -31,6 +33,32 @@ defmodule Offgrid.Entities.StopTest do
       stop = new(date: ~D[2026-03-30], name: "Ryokan", trip_id: trip.id)
 
       refute Auth.can?(user, :create, stop)
+    end
+
+    test "lets a member move a stop only into another trip they are on", %{trip: trip, user: user} do
+      :ok = Auth.grant_role(user, :member, trip)
+
+      other =
+        [
+          basemap_id: trip.basemap_id,
+          ends_on: ~D[2026-08-14],
+          name: "Iceland, ring road",
+          starts_on: ~D[2026-08-01]
+        ]
+        |> Trip.new()
+        |> DB.create!()
+
+      stop =
+        [date: ~D[2026-03-30], name: "Ryokan", trip_id: trip.id]
+        |> new()
+        |> DB.create!()
+
+      refute Auth.can?(user, :update, stop, trip_id: other.id)
+      assert Auth.can?(user, :update, stop, name: "Onsen")
+
+      :ok = Auth.grant_role(user, :member, other)
+
+      assert Auth.can?(user, :update, stop, trip_id: other.id)
     end
 
     # An organizer's role extends the member's, so the member rules reach organizers too.
