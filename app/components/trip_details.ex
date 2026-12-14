@@ -1,8 +1,10 @@
 defmodule Offgrid.Components.TripDetails do
   @moduledoc """
-  The trip's own card: its name and dates, and the button that deletes it. Every keystroke is
-  a write to the client's database, so the panel header behind the card renames itself at once.
-  Deleting removes everything on the trip too, through `Offgrid.Trips.delete_trip/1`.
+  The trip's own card: its name and dates, and the button that deletes it. The name is saved to
+  the client's database when you pause typing and when you leave the field, so the panel header
+  behind the card renames itself without a save button. An empty name is not saved: the field
+  says so, and leaving it brings the saved name back. Deleting removes everything on the trip
+  too, through `Offgrid.Trips.delete_trip/1`.
   """
 
   use Hologram.Component
@@ -19,6 +21,11 @@ defmodule Offgrid.Components.TripDetails do
   prop :trip_id, :string
   prop :user_id, :string
 
+  # The name as you type it, as %{error:, saved:, value:}, held until the field loses focus. The
+  # input shows it rather than the saved row, since a render between two saves would otherwise
+  # put the saved name back under your cursor.
+  state :typed, :map, default: nil
+
   def template do
     ~HOLO"""
     {%if @trip}
@@ -29,7 +36,20 @@ defmodule Offgrid.Components.TripDetails do
         <p class="sub">Trip details</p>
 
         <label>Name</label>
-        <input class="inp" id="details_name" value={@trip.name} $change={:edit, field: :name} />
+        <input
+          class="inp"
+          id="details_name"
+          value={shown_name(@typed, @trip)}
+          aria-invalid={if error(@typed) do "true" end}
+          aria-describedby={if error(@typed) do "details_name_error" end}
+          $change="type_name"
+          $change.debounce(400)="save_name"
+          $blur="leave_name"
+          $key_down.escape="leave_name"
+        />
+        {%if error(@typed)}
+          <p class="err" id="details_name_error" role="alert">{error(@typed)}</p>
+        {/if}
 
         <div class="pair">
           <div>
@@ -71,22 +91,70 @@ defmodule Offgrid.Components.TripDetails do
     put_page(component, TripsPage)
   end
 
-  def action(:edit, params, component) do
-    DB.update!(Trip, component.props.trip_id, %{params.field => params.event.value})
-
-    component
-  end
-
   # The date input emits half-typed dates on the way to a complete one. Writing them would empty
   # the field under the person typing.
   def action(:edit_date, params, component) do
     write_date(component, params.field, DateFormat.parse(params.event.value))
   end
 
+  # Leaving the field saves what is left and lets the input show the row again, so an empty name
+  # gives way to the saved one. Escape closes the card without taking focus out of the field,
+  # so it leaves the field too. The save still waiting for a pause then finds nothing to do.
+  def action(:leave_name, _params, component) do
+    component
+    |> save_name()
+    |> put_state(:typed, nil)
+  end
+
+  # A pause in the typing.
+  def action(:save_name, _params, component) do
+    save_name(component)
+  end
+
+  # A keystroke only shows. The message stays until the next save, so it doesn't flicker while
+  # you retype.
+  def action(:type_name, params, component) do
+    put_state(component, :typed, %{
+      error: error(component.state.typed),
+      saved: false,
+      value: params.event.value
+    })
+  end
+
   # Organizers only. The server checks again when the batch lands.
   defp deletable?(user_id, trip) do
     Auth.can?(user_id, :delete, trip)
   end
+
+  defp error(%{error: error}), do: error
+
+  defp error(nil), do: nil
+
+  # Writes only what was typed since the last save, so leaving the field after one writes
+  # nothing, and doesn't undo what somebody else wrote since. A refused name says what it needs.
+  # Anything else the person can't fix by typing.
+  defp save_name(component) do
+    case component.state.typed do
+      %{saved: false, value: name} = typed ->
+        case DB.update(Trip, component.props.trip_id, name: name) do
+          {:ok, _trip} ->
+            put_state(component, :typed, %{typed | error: nil, saved: true})
+
+          {:error, %{name: _reasons}} ->
+            put_state(component, [:typed, :error], "Give the trip a name.")
+
+          {:error, _reason} ->
+            put_state(component, [:typed, :error], "This change couldn't be saved.")
+        end
+
+      _typed ->
+        component
+    end
+  end
+
+  defp shown_name(%{value: value}, _trip), do: value
+
+  defp shown_name(nil, trip), do: trip.name
 
   defp trip_query(trip_id), do: Queries.trip(trip_id)
 

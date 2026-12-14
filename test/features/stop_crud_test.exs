@@ -1,6 +1,8 @@
 defmodule Offgrid.Features.StopCrudTest do
   use Offgrid.FeatureCase, async: false
 
+  alias Hologram.DB
+  alias Offgrid.Entities.Stop
   alias Offgrid.Pages.TripPage
 
   setup do
@@ -64,6 +66,38 @@ defmodule Offgrid.Features.StopCrudTest do
     |> assert_text(css(".stop .stop-summary"), "09:00 · Train to Shinagawa")
   end
 
+  feature "keeps a stop's name while it is blank, and removes a cleared description", %{
+    session: session,
+    trip: trip
+  } do
+    create_stop(trip,
+      date: ~D[2026-03-28],
+      description: "Train to Shinagawa",
+      name: "Haneda arrival",
+      time: ~T[09:00:00]
+    )
+
+    session
+    |> sign_in(trip)
+    |> click(css(".stop", text: "Haneda arrival"))
+    |> erase(css("#stop_name"))
+    # A stop needs a name, so the empty one isn't saved: the field says why, and the title still
+    # reads the last name that was.
+    |> assert_text(css("#stop_name_error"), "Give the stop a name.")
+    |> assert_has(css("#stop_name[aria-invalid=true][aria-describedby=stop_name_error]"))
+    |> assert_text(css(".ed-title"), "Haneda arrival")
+    |> send_keys(css("#stop_name"), ["Shinagawa"])
+    |> assert_text(css(".ed-title"), "Shinagawa")
+    |> refute_has(css("#stop_name_error"))
+    |> refute_has(css("#stop_name[aria-invalid]"))
+    |> erase(css("#stop_description"))
+    |> refute_has(css(".stop.open .stop-summary", text: "Train to Shinagawa"))
+    |> await_pending_writes(0)
+
+    # Read back from the server: the description is gone rather than an empty string.
+    assert [%Stop{description: nil, name: "Shinagawa"}] = DB.read(Stop)
+  end
+
   @sessions 2
   feature "closes the editor when somebody else deletes the stop",
           %{sessions: [nora, tom], trip: trip} do
@@ -120,5 +154,11 @@ defmodule Offgrid.Features.StopCrudTest do
     |> assert_has(css(".ping"))
     |> refute_has(css(".editor"))
     |> refute_has(css(".pin"))
+  end
+
+  # Backspaces rather than `fill_in/3`, whose clear fires no input event. Typing into an element
+  # puts the caret after its text, so these take all of it.
+  defp erase(session, query) do
+    send_keys(session, query, List.duplicate(:backspace, 40))
   end
 end

@@ -11,6 +11,7 @@ defmodule Offgrid.Features.TripPageTest do
   alias Offgrid.Entities.User
   alias Offgrid.Pages.TripPage
   alias Offgrid.Pages.TripsPage
+  alias Wallaby.Element
 
   setup do
     [trip: create_trip()]
@@ -126,6 +127,25 @@ defmodule Offgrid.Features.TripPageTest do
       |> visit(TripPage, id: trip.id)
       |> assert_text(css(".lp-title"), "Japan, cherry run")
       |> assert_text(css(".lp-dates"), "10 – 10 APR")
+    end
+
+    feature "brings a trip's saved name back when its field is left blank",
+            %{session: session, trip: trip} do
+      session
+      |> sign_in(trip)
+      |> click(css(".lp-title"))
+      # Backspaces rather than `fill_in/3`, whose clear fires no input event.
+      |> send_keys(css("#details_name"), List.duplicate(:backspace, 40))
+      |> assert_text(css("#details_name_error"), "Give the trip a name.")
+      |> assert_has(css("#details_name[aria-invalid=true][aria-describedby=details_name_error]"))
+      |> assert_text(css(".lp-title"), "Japan, blossom run")
+      # Leaving the field gives up on the blank name.
+      |> click(css("#details_starts_on"))
+      |> refute_has(css("#details_name_error"))
+      |> find(css("#details_name"), &assert(Element.value(&1) == "Japan, blossom run"))
+      |> await_pending_writes(0)
+
+      assert [%Trip{name: "Japan, blossom run"}] = DB.read(Trip)
     end
 
     feature "moves a trip's end from its own card", %{session: session, trip: trip} do
