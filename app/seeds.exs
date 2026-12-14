@@ -1,14 +1,9 @@
-# Seeds the maps the app offers, four accounts, and the trips they share. Idempotent - a row
-# already there is left alone, so running this twice is safe.
+# Seeds the maps the app offers, four accounts, and the trips they share.
 #
 #     mix holo.db.reset
 #
-# The reset rebuilds the database and runs this file, past the access rules.
-#
-# A trip's stops, ink and remarks are only written together with the trip itself. A trip that
-# already exists is skipped whole, so a second run never adds a copy of anything inside it.
-
-import Hologram.Query, only: [filter: 2, one: 1]
+# The reset wipes the database, rebuilds it and runs this file, past the access rules, so every
+# row here is created fresh.
 
 alias Hologram.Auth
 alias Hologram.DB
@@ -20,29 +15,15 @@ alias Offgrid.Entities.Trip
 alias Offgrid.Entities.User
 alias Offgrid.Utils.SVG
 
-# Reads the row matching `match`, or creates one from `attrs`. Tells the caller which happened,
-# because a trip only gets its contents when it is new.
-find_or_create = fn entity_type, match, attrs, label ->
-  existing =
-    entity_type
-    |> filter(^match)
-    |> one()
-    |> DB.read()
+create = fn entity_type, attrs, label ->
+  row =
+    attrs
+    |> entity_type.new()
+    |> DB.create!()
 
-  if existing do
-    Mix.shell().info("· #{label}")
+  Mix.shell().info("+ #{label}")
 
-    {:existing, existing}
-  else
-    created =
-      attrs
-      |> entity_type.new()
-      |> DB.create!()
-
-    Mix.shell().info("+ #{label}")
-
-    {:created, created}
-  end
+  row
 end
 
 # The three maps a trip can be drawn on, at three deliberately different scales - a country,
@@ -81,9 +62,7 @@ basemaps =
       }
     ],
     fn attrs ->
-      {_status, basemap} = find_or_create.(Basemap, [slug: attrs.slug], attrs, attrs.name)
-
-      {attrs.slug, basemap}
+      {attrs.slug, create.(Basemap, attrs, attrs.name)}
     end
   )
 
@@ -101,9 +80,7 @@ people =
     fn {key, name, email} ->
       attrs = %{email: email, name: name, password_hash: User.hash_password(password)}
 
-      {_status, user} = find_or_create.(User, [email: email], attrs, email)
-
-      {key, user}
+      {key, create.(User, attrs, email)}
     end
   )
 
@@ -123,158 +100,148 @@ for attrs <- [
         starts_on: ~D[2026-08-02]
       }
     ] do
-  case find_or_create.(Trip, [name: attrs.name], attrs, attrs.name) do
-    {:created, trip} -> :ok = Auth.grant_role(people.bart, :organizer, trip)
-    {:existing, _trip} -> :ok
+  trip = create.(Trip, attrs, attrs.name)
+
+  :ok = Auth.grant_role(people.bart, :organizer, trip)
+end
+
+japan =
+  create.(
+    Trip,
+    %{
+      basemap_id: basemaps["japan"].id,
+      ends_on: ~D[2026-04-06],
+      name: "Japan, blossom run",
+      starts_on: ~D[2026-03-28]
+    },
+    "Japan, blossom run"
+  )
+
+# Granted in this order on purpose: the cast's colours go by join order.
+:ok = Auth.grant_role(people.bart, :organizer, japan)
+:ok = Auth.grant_role(people.emilia, :member, japan)
+:ok = Auth.grant_role(people.indiana, :member, japan)
+:ok = Auth.grant_role(people.lara, :member, japan)
+
+# Real coordinates - the map they are drawn on is stylised, the places are not.
+stops =
+  Map.new(
+    [
+      %{
+        date: ~D[2026-03-28],
+        description: "Arrival, then straight to the hotel",
+        lat: 35.5494,
+        lng: 139.7798,
+        name: "Haneda → Shinjuku",
+        time: ~T[14:20:00]
+      },
+      %{
+        date: ~D[2026-03-28],
+        description: "Two hours north, then the shrines",
+        lat: 36.7580,
+        lng: 139.5986,
+        name: "Nikko, the cedar road"
+      },
+      %{
+        date: ~D[2026-03-28],
+        lat: 36.1408,
+        lng: 137.2520,
+        name: "Takayama, morning market"
+      },
+      %{
+        date: ~D[2026-03-30],
+        description: "Two nights, onsen on site",
+        lat: 35.2324,
+        lng: 139.1069,
+        name: "Ryokan",
+        time: ~T[11:00:00]
+      },
+      %{
+        date: ~D[2026-04-01],
+        description: "Before 7am or forget it",
+        lat: 34.9671,
+        lng: 135.7727,
+        name: "Fushimi Inari, at dawn",
+        time: ~T[06:30:00]
+      },
+      %{
+        date: ~D[2026-04-01],
+        description: "Best garden in the country",
+        lat: 36.5613,
+        lng: 136.6562,
+        name: "Kanazawa, Kenrokuen",
+        time: ~T[16:00:00]
+      }
+    ],
+    fn attrs ->
+      {attrs.name, create.(Stop, Map.put(attrs, :trip_id, japan.id), attrs.name)}
+    end
+  )
+
+create.(
+  Comment,
+  %{
+    author_id: people.bart.id,
+    body: "Torii gates start at the second shrine",
+    stop_id: stops["Fushimi Inari, at dawn"].id
+  },
+  "Bart's remark on Fushimi Inari"
+)
+
+# A sketch stores its whole line as one SVG path in the map's own coordinates, x being
+# longitude and y being NEGATIVE latitude, the way the page writes one when a pointer lifts.
+# Points below are {lat, lng} for readability and turned around on the way in.
+ink = fn author, color, points ->
+  path =
+    points
+    |> Enum.map(fn {lat, lng} -> {Float.round(lng, 4), Float.round(-lat, 4)} end)
+    |> SVG.smooth_path()
+
+  %{author_id: author.id, color: color, path: path, trip_id: japan.id}
+  |> Sketch.new()
+  |> DB.create!()
+end
+
+# A hand-drawn circle around a place, `rx` by `ry` pixels on a 1920 by 1080 screen, starting
+# at the top and going clockwise, with a small wobble so it reads as a hand's circle and not
+# a compass's. Asked for in pixels because Japan's box is far wider in longitude than in
+# latitude, so equal radii in degrees would come out as a tall thin ellipse.
+ring = fn {lat, lng}, rx, ry, count ->
+  japan_map = basemaps["japan"]
+
+  r_lng = rx / 1920 * (japan_map.max_lng - japan_map.min_lng)
+  r_lat = ry / 1080 * (japan_map.max_lat - japan_map.min_lat)
+
+  for i <- 0..count do
+    angle = i / count * 2 * :math.pi()
+    wobble = 1 + 0.06 * :math.sin(angle * 3)
+
+    {lat + r_lat * wobble * :math.cos(angle), lng + r_lng * wobble * :math.sin(angle)}
   end
 end
 
-japan_attrs = %{
-  basemap_id: basemaps["japan"].id,
-  ends_on: ~D[2026-04-06],
-  name: "Japan, blossom run",
-  starts_on: ~D[2026-03-28]
-}
+# A straight run of `count` points from one place to another.
+line = fn {lat1, lng1}, {lat2, lng2}, count ->
+  for i <- 0..count do
+    t = i / count
 
-case find_or_create.(Trip, [name: japan_attrs.name], japan_attrs, japan_attrs.name) do
-  {:existing, _trip} ->
-    :ok
-
-  {:created, japan} ->
-    # Granted in this order on purpose: the cast's colours go by join order.
-    :ok = Auth.grant_role(people.bart, :organizer, japan)
-    :ok = Auth.grant_role(people.emilia, :member, japan)
-    :ok = Auth.grant_role(people.indiana, :member, japan)
-    :ok = Auth.grant_role(people.lara, :member, japan)
-
-    # Real coordinates - the map they are drawn on is stylised, the places are not.
-    stops =
-      Map.new(
-        [
-          %{
-            date: ~D[2026-03-28],
-            description: "Arrival, then straight to the hotel",
-            lat: 35.5494,
-            lng: 139.7798,
-            name: "Haneda → Shinjuku",
-            time: ~T[14:20:00]
-          },
-          %{
-            date: ~D[2026-03-28],
-            description: "Two hours north, then the shrines",
-            lat: 36.7580,
-            lng: 139.5986,
-            name: "Nikko, the cedar road"
-          },
-          %{
-            date: ~D[2026-03-28],
-            lat: 36.1408,
-            lng: 137.2520,
-            name: "Takayama, morning market"
-          },
-          %{
-            date: ~D[2026-03-30],
-            description: "Two nights, onsen on site",
-            lat: 35.2324,
-            lng: 139.1069,
-            name: "Ryokan",
-            time: ~T[11:00:00]
-          },
-          %{
-            date: ~D[2026-04-01],
-            description: "Before 7am or forget it",
-            lat: 34.9671,
-            lng: 135.7727,
-            name: "Fushimi Inari, at dawn",
-            time: ~T[06:30:00]
-          },
-          %{
-            date: ~D[2026-04-01],
-            description: "Best garden in the country",
-            lat: 36.5613,
-            lng: 136.6562,
-            name: "Kanazawa, Kenrokuen",
-            time: ~T[16:00:00]
-          }
-        ],
-        fn attrs ->
-          stop =
-            attrs
-            |> Map.put(:trip_id, japan.id)
-            |> Stop.new()
-            |> DB.create!()
-
-          Mix.shell().info("+ #{stop.name}")
-
-          {stop.name, stop}
-        end
-      )
-
-    %{
-      author_id: people.bart.id,
-      body: "Torii gates start at the second shrine",
-      stop_id: stops["Fushimi Inari, at dawn"].id
-    }
-    |> Comment.new()
-    |> DB.create!()
-
-    Mix.shell().info("+ Bart's remark on Fushimi Inari")
-
-    # A sketch stores its whole line as one SVG path in the map's own coordinates, x being
-    # longitude and y being NEGATIVE latitude, the way the page writes one when a pointer lifts.
-    # Points below are {lat, lng} for readability and turned around on the way in.
-    ink = fn author, color, points ->
-      path =
-        points
-        |> Enum.map(fn {lat, lng} -> {Float.round(lng, 4), Float.round(-lat, 4)} end)
-        |> SVG.smooth_path()
-
-      %{author_id: author.id, color: color, path: path, trip_id: japan.id}
-      |> Sketch.new()
-      |> DB.create!()
-    end
-
-    # A hand-drawn circle around a place, `rx` by `ry` pixels on a 1920 by 1080 screen, starting
-    # at the top and going clockwise, with a small wobble so it reads as a hand's circle and not
-    # a compass's. Asked for in pixels because Japan's box is far wider in longitude than in
-    # latitude, so equal radii in degrees would come out as a tall thin ellipse.
-    ring = fn {lat, lng}, rx, ry, count ->
-      japan_map = basemaps["japan"]
-
-      r_lng = rx / 1920 * (japan_map.max_lng - japan_map.min_lng)
-      r_lat = ry / 1080 * (japan_map.max_lat - japan_map.min_lat)
-
-      for i <- 0..count do
-        angle = i / count * 2 * :math.pi()
-        wobble = 1 + 0.06 * :math.sin(angle * 3)
-
-        {lat + r_lat * wobble * :math.cos(angle), lng + r_lng * wobble * :math.sin(angle)}
-      end
-    end
-
-    # A straight run of `count` points from one place to another.
-    line = fn {lat1, lng1}, {lat2, lng2}, count ->
-      for i <- 0..count do
-        t = i / count
-
-        {lat1 + (lat2 - lat1) * t, lng1 + (lng2 - lng1) * t}
-      end
-    end
-
-    ink.(people.bart, "#30b0c7", ring.({34.9671, 135.7727}, 78, 66, 44))
-    ink.(people.bart, "#30b0c7", ring.({36.1408, 137.2520}, 62, 54, 40))
-
-    haneda = {35.5494, 139.7798}
-    ryokan = {35.2324, 139.1069}
-
-    # The shaft, then the head: back up-and-right, back to the tip, back up-and-left.
-    arrow =
-      line.(haneda, ryokan, 24) ++
-        line.(ryokan, {35.38, 139.18}, 5) ++
-        line.({35.38, 139.18}, ryokan, 5) ++
-        line.(ryokan, {35.30, 139.33}, 5)
-
-    ink.(people.emilia, "#007aff", arrow)
-
-    Mix.shell().info("+ Bart's circles around Kyoto and Takayama, Emilia's arrow to the ryokan")
+    {lat1 + (lat2 - lat1) * t, lng1 + (lng2 - lng1) * t}
+  end
 end
+
+ink.(people.bart, "#30b0c7", ring.({34.9671, 135.7727}, 78, 66, 44))
+ink.(people.bart, "#30b0c7", ring.({36.1408, 137.2520}, 62, 54, 40))
+
+haneda = {35.5494, 139.7798}
+ryokan = {35.2324, 139.1069}
+
+# The shaft, then the head: back up-and-right, back to the tip, back up-and-left.
+arrow =
+  line.(haneda, ryokan, 24) ++
+    line.(ryokan, {35.38, 139.18}, 5) ++
+    line.({35.38, 139.18}, ryokan, 5) ++
+    line.(ryokan, {35.30, 139.33}, 5)
+
+ink.(people.emilia, "#007aff", arrow)
+
+Mix.shell().info("+ Bart's circles around Kyoto and Takayama, Emilia's arrow to the ryokan")
