@@ -1,28 +1,23 @@
 defmodule Offgrid.Entities.StopTest do
-  # Not async: the Auth.can?/3 checks empty the database, which other modules write too.
-  use ExUnit.Case, async: false
+  # Each test gets a database of its own, rolled back when it ends.
+  use Hologram.Test.DatabaseCase, async: true
 
   import Offgrid.Entities.Stop, only: [new: 1]
-  import Offgrid.FeatureHelpers, only: [create_trip: 0, create_user: 2, reset_data: 0]
+  import Offgrid.FeatureHelpers, only: [create_trip: 0, create_user: 2]
 
   alias Hologram.Auth
   alias Hologram.Entity
   alias Offgrid.Entities.Stop
 
-  @trip_id "01a05d38-ffc6-7db6-8bc1-152cf7dca119"
+  @trip_id "035EiLoAjQkdyf7MaSTYMe"
 
   describe "Auth.can?/3" do
-    # The rules read grants from the database, which only the feature run boots.
-    @describetag :feature
-
     setup do
-      reset_data()
-
       [trip: create_trip(), user: create_user("Nora Vale", "nora@offgrid.test")]
     end
 
     test "lets a member do anything to a stop on their trip", %{trip: trip, user: user} do
-      :ok = Auth.grant_role(user, trip, :member)
+      :ok = Auth.grant_role(user, :member, trip)
 
       stop = new(date: ~D[2026-03-30], name: "Ryokan", trip_id: trip.id)
 
@@ -40,7 +35,7 @@ defmodule Offgrid.Entities.StopTest do
 
     # An organizer's role extends the member's, so the member rules reach organizers too.
     test "lets an organizer do anything to a stop on their trip", %{trip: trip, user: user} do
-      :ok = Auth.grant_role(user, trip, :organizer)
+      :ok = Auth.grant_role(user, :organizer, trip)
 
       stop = new(date: ~D[2026-03-30], name: "Ryokan", trip_id: trip.id)
 

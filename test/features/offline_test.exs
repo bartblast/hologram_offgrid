@@ -11,8 +11,6 @@ defmodule Offgrid.Features.OfflineTest do
   alias Wallaby.HTTPClient
 
   setup do
-    reset_data()
-
     [trip: create_trip()]
   end
 
@@ -54,7 +52,7 @@ defmodule Offgrid.Features.OfflineTest do
 
     assert [%Comment{body: "Dinner is at seven"}] =
              Comment
-             |> filter(stop_id: stop.id)
+             |> filter(stop_id: ^stop.id)
              |> DB.read()
   end
 
@@ -157,12 +155,12 @@ defmodule Offgrid.Features.OfflineTest do
     |> send_keys([:enter])
     |> assert_text(css(".chips"), "tom@offgrid.test")
     |> record_command_answers()
-    |> hold_mutation_requests()
+    |> hold_write_requests()
     |> click(button("Create trip"))
     |> assert_text(css(".lp-title"), "Alps, hut to hut")
     # The first join has been refused, so what follows can only succeed through the retry.
     |> await_command_answer("join_refused")
-    |> release_mutations()
+    |> release_writes()
     |> await_pending_writes(0)
 
     alps =
@@ -234,7 +232,7 @@ defmodule Offgrid.Features.OfflineTest do
 
   defp read_stop(id) do
     Stop
-    |> filter(id: id)
+    |> filter(id: ^id)
     |> one()
     |> DB.read()
   end

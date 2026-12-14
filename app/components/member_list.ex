@@ -19,7 +19,7 @@ defmodule Offgrid.Components.MemberList do
   alias Offgrid.MemberColor
   alias Offgrid.Queries
 
-  prop :grants, [RoleGrant], from_query: &members_query/1
+  derived :grants, [RoleGrant], fn trip_id -> members_query(trip_id) end
   prop :present, :list, default: []
   prop :trip_id, :string
   prop :user_id, :string
@@ -57,7 +57,7 @@ defmodule Offgrid.Components.MemberList do
   # Granting a role somebody already holds keeps the grant they have, so adding twice is not an
   # error.
   def action(:add, params, component) do
-    Auth.grant_role(params.user, trip(component.props.trip_id), :member)
+    Auth.grant_role(params.user, :member, trip(component.props.trip_id))
 
     component
   end
@@ -66,9 +66,9 @@ defmodule Offgrid.Components.MemberList do
   def action(:remove, params, component) do
     trip = trip(component.props.trip_id)
 
-    component.props.grants
+    component.derived.grants
     |> Enum.filter(&(&1.user_id == params.user_id))
-    |> Enum.each(&Auth.revoke_role(params.user_id, trip, &1.role))
+    |> Enum.each(&Auth.revoke_role(params.user_id, &1.role, trip))
 
     component
   end
@@ -76,7 +76,7 @@ defmodule Offgrid.Components.MemberList do
   defp members_query(trip_id) do
     trip_id
     |> Queries.members()
-    |> include(:user)
+    |> include(user)
   end
 
   defp role_label(:member), do: "Member"

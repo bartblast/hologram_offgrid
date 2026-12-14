@@ -25,14 +25,17 @@ defmodule Offgrid.Components.StopEditor do
   @times Enum.map(16..40, &Time.new!(div(&1, 2), rem(&1, 2) * 30, 0))
 
   prop :away, :boolean, default: false
-  prop :comments, [Comment], from_query: &comments_query/1
+  derived :comments, [Comment], fn stop_id -> comments_query(stop_id) end
   prop :editing, :map, default: %{}
-  prop :grants, [RoleGrant], from_query: &members_query/1
-  prop :stop, Stop, from_query: &stop_query/1
+  derived :grants, [RoleGrant], fn trip_id -> members_query(trip_id) end
+  derived :stop, Stop, fn stop_id -> stop_query(stop_id) end
   prop :stop_id, :string
   prop :trip_id, :string
   prop :tz_offset, :integer, default: 0
   prop :user_id, :string
+
+  state :draft, :string
+  state :draft_stop_id, :string
 
   # Mounts in a page that is already loaded, so it needs init/2. The panel keeps its state from
   # one stop to the next, so the comment draft remembers which stop it was typed under.
@@ -170,9 +173,9 @@ defmodule Offgrid.Components.StopEditor do
   # millisecond.
   defp comments_query(stop_id) do
     Comment
-    |> filter(stop_id: stop_id)
-    |> include(:author)
-    |> order_by([:created_at, :id])
+    |> filter(stop_id == ^stop_id)
+    |> include(author)
+    |> sort([created_at, id])
   end
 
   # A draft typed under another stop is not this stop's.
@@ -220,7 +223,7 @@ defmodule Offgrid.Components.StopEditor do
 
   defp stop_query(stop_id) do
     Stop
-    |> filter(id: stop_id)
+    |> filter(id == ^stop_id)
     |> one()
   end
 

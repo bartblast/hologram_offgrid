@@ -6,8 +6,8 @@ defmodule Offgrid.Entities.CommentTest do
   alias Hologram.Entity
   alias Offgrid.Entities.Comment
 
-  @author_id "01a05d36-4826-77cc-b885-6bb4a30a5ba5"
-  @stop_id "01a05d38-ffc6-7db6-8bc1-152cf7dca119"
+  @author_id "035EiLnRb6cLNoFi4rm91W"
+  @stop_id "035EiLoAjQkdyf7MaSTYMe"
 
   describe "Entity.validate/1" do
     test "accepts a complete comment" do

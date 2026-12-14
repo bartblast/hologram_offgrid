@@ -3,8 +3,7 @@ defmodule Offgrid.Components.Faces do
   Who is here, as a row of faces: everyone else the page knows is present, then you.
 
   The page keeps who is present in its state, from broadcasts. This component adds each face's
-  `Offgrid.MemberColor`, which needs the trip's member list, and only a component can hold a
-  query.
+  `Offgrid.MemberColor`, which needs the trip's member list, read through a derived field.
   """
 
   use Hologram.Component
@@ -13,7 +12,7 @@ defmodule Offgrid.Components.Faces do
   alias Offgrid.MemberColor
   alias Offgrid.Queries
 
-  prop :grants, [RoleGrant], from_query: &members_query/1
+  derived :grants, [RoleGrant], fn trip_id -> members_query(trip_id) end
   prop :present, :list
   prop :trip_id, :string
   prop :user_id, :string

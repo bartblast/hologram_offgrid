@@ -21,8 +21,8 @@ defmodule Offgrid.Entities.Comment do
   relationship :author, User
   relationship :stop, Stop
 
-  allow :create, author_id: user_id(), via: :stop
-  allow :delete, author_id: user_id()
-  allow :delete, via: :stop
-  allow :read, via: :stop
+  allow :create, via: stop, when: author_id == user_id()
+  allow :delete, when: author_id == user_id()
+  allow :delete, via: stop
+  allow :read, via: stop
 end

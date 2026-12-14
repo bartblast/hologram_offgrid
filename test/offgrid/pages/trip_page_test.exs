@@ -1,6 +1,6 @@
 defmodule Offgrid.Pages.TripPageTest do
-  # The commands ask the trip's grants, and only the feature run boots the database.
-  use ExUnit.Case, async: false
+  # Each test gets a database of its own, rolled back when it ends.
+  use Hologram.Test.DatabaseCase, async: true
 
   import Offgrid.FeatureHelpers
 
@@ -9,15 +9,11 @@ defmodule Offgrid.Pages.TripPageTest do
   alias Hologram.Server.Broadcast
   alias Offgrid.Pages.TripPage
 
-  @moduletag :feature
-
   setup do
-    reset_data()
-
     trip = create_trip()
     user = create_user("Nora Vale", "nora@offgrid.test")
 
-    :ok = Auth.grant_role(user, trip, :member)
+    :ok = Auth.grant_role(user, :member, trip)
 
     [server: %Server{session_id: "nora-session", user_id: user.id}, trip: trip, user: user]
   end

@@ -15,7 +15,7 @@ defmodule Offgrid.Components.TripDetails do
   alias Offgrid.Trips
   alias Offgrid.Utils.DateFormat
 
-  prop :trip, Trip, from_query: &trip_query/1
+  derived :trip, Trip, fn trip_id -> trip_query(trip_id) end
   prop :trip_id, :string
   prop :user_id, :string
 
@@ -99,7 +99,7 @@ defmodule Offgrid.Components.TripDetails do
   # A date moved past the other one takes it along, so a trip never runs backwards and nobody
   # has to edit the other field first.
   defp write_date(component, field, date) do
-    DB.update!(Trip, component.props.trip_id, date_changes(component.props.trip, field, date))
+    DB.update!(Trip, component.props.trip_id, date_changes(component.derived.trip, field, date))
 
     component
   end

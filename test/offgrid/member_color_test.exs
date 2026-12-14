@@ -6,10 +6,10 @@ defmodule Offgrid.MemberColorTest do
   alias Hologram.Auth.RoleGrant
   alias Offgrid.Entities.User
 
-  @bart "01a05d36-4826-77cc-b885-6bb4a30a5ba5"
-  @anna "01a05d38-ffc6-7db6-8bc1-152cf7dca119"
-  @tom "01a05d99-76cf-73b7-bf0e-4045ea59b4f1"
-  @mira "01a05da1-1b2c-7d3e-8f40-5161728394a5"
+  @bart "035EiLnRb6cLNoFi4rm91W"
+  @anna "035EiLoAjQkdyf7MaSTYMe"
+  @tom "035EiLou9oiLKXeepHhpcl"
+  @mira "035EiLqPdsjbPNQfe6xKYD"
 
   # Bart made the trip, then Anna, Tom and Mira joined, in that order. Bart holds two grants,
   # organizer and member.
@@ -48,7 +48,7 @@ defmodule Offgrid.MemberColorTest do
     end
 
     test "somebody not on the trip is grey" do
-      assert of(@grants, @bart, "01a05db0-0000-7000-8000-000000000000") == ""
+      assert of(@grants, @bart, "035EiLqPdsjbPNQfe6xKY0") == ""
     end
 
     test "with nobody signed in everyone is somebody else" do

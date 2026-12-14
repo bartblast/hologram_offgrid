@@ -169,9 +169,9 @@ jobs:
           sudo systemctl start postgresql.service
           sudo -u postgres psql -c "ALTER USER postgres PASSWORD 'postgres';"
 
-      # Step: Check that the migration history matches the entities.
+      # Step: Check that the migrations cover the data model, with no draft left.
       - name: Check migrations
-        run: mix holo.check.migration
+        run: mix holo.check.migrations
 
   unit_tests:
     runs-on: ubuntu-latest
@@ -229,6 +229,14 @@ jobs:
           command: mix deps.get
           timeout_minutes: 3
           max_attempts: 10
+
+      # Step: Start the runner image's preinstalled Postgres server, aligned with the test
+      # config (localhost:5432, postgres/postgres) - Hologram.Test.setup/0 gives every run
+      # databases of its own, unit tests included.
+      - name: Start Postgres
+        run: |
+          sudo systemctl start postgresql.service
+          sudo -u postgres psql -c "ALTER USER postgres PASSWORD 'postgres';"
 
       # Step: Execute Elixir unit tests.
       - name: Run Elixir unit tests

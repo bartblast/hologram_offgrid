@@ -22,6 +22,10 @@ defmodule Offgrid.Pages.LogInPage do
 
   middleware Offgrid.Middleware.GuestOnly
 
+  state :email, :string
+  state :error, :string
+  state :password, :string
+
   def init(_params, component, _server) do
     put_state(component, email: "", error: nil, password: "")
   end
@@ -92,7 +96,7 @@ defmodule Offgrid.Pages.LogInPage do
   def command(:log_in, params, server) do
     user =
       User
-      |> filter(email: params.email)
+      |> filter(email: ^params.email)
       |> one()
       |> DB.read()
 

@@ -13,8 +13,6 @@ defmodule Offgrid.Features.TripPageTest do
   alias Offgrid.Pages.TripsPage
 
   setup do
-    reset_data()
-
     [trip: create_trip()]
   end
 
@@ -37,7 +35,7 @@ defmodule Offgrid.Features.TripPageTest do
 
       # A member of BOTH, so that what keeps the two itineraries apart is the address and not
       # the policy. Being on one trip and not the other would prove nothing about scoping.
-      :ok = Auth.grant_role(signed_in_user(), other_trip, :member)
+      :ok = Auth.grant_role(signed_in_user(), :member, other_trip)
 
       session
       # The header names the trip in the address.
@@ -58,7 +56,8 @@ defmodule Offgrid.Features.TripPageTest do
       # Two offline browsers can still cross them - one moves the start, the other the end, and
       # the last write wins per column - so a crossed pair is a state the calendar has to
       # survive.
-      :ok = DB.update(Trip, trip.id, %{ends_on: ~D[2026-03-28], starts_on: ~D[2026-04-06]})
+      {:ok, _trip} =
+        DB.update(Trip, trip.id, %{ends_on: ~D[2026-03-28], starts_on: ~D[2026-04-06]})
 
       create_stop(trip, date: ~D[2026-03-28], name: "Fushimi Inari")
 
@@ -86,7 +85,7 @@ defmodule Offgrid.Features.TripPageTest do
       create_stop(other_trip, date: ~D[2026-05-15], name: "Old Town at dusk")
 
       session = sign_in(session, trip)
-      :ok = Auth.grant_role(signed_in_user(), other_trip, :member)
+      :ok = Auth.grant_role(signed_in_user(), :member, other_trip)
 
       # Japan runs 28 Mar to 6 Apr: ten days, and a dot on the one that has a stop.
       session

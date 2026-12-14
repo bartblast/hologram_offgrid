@@ -20,7 +20,7 @@ defmodule Offgrid.Trips do
   @spec delete_stop(String.t()) :: :ok
   def delete_stop(stop_id) do
     Comment
-    |> filter(stop_id: stop_id)
+    |> filter(stop_id: ^stop_id)
     |> DB.read()
     |> Enum.each(&DB.delete!(Comment, &1.id))
 
@@ -33,12 +33,12 @@ defmodule Offgrid.Trips do
   @spec delete_trip(String.t()) :: :ok
   def delete_trip(trip_id) do
     Stop
-    |> filter(trip_id: trip_id)
+    |> filter(trip_id: ^trip_id)
     |> DB.read()
     |> Enum.each(&delete_stop(&1.id))
 
     Sketch
-    |> filter(trip_id: trip_id)
+    |> filter(trip_id: ^trip_id)
     |> DB.read()
     |> Enum.each(&DB.delete!(Sketch, &1.id))
 

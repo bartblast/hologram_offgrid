@@ -15,7 +15,7 @@ defmodule Offgrid.Components.BasemapPicker do
   alias Offgrid.Entities.Basemap
   alias Offgrid.Utils.CSS
 
-  prop :basemaps, [Basemap], from_query: &basemaps_query/0
+  derived :basemaps, [Basemap], &basemaps_query/0
   prop :on_pick, :atom, required: true
   prop :selected_id, :string, default: nil
   prop :target, :string, required: true
@@ -40,5 +40,5 @@ defmodule Offgrid.Components.BasemapPicker do
     """
   end
 
-  defp basemaps_query, do: order_by(Basemap, :name)
+  defp basemaps_query, do: sort(Basemap, name)
 end

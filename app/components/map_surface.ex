@@ -23,6 +23,11 @@ defmodule Offgrid.Components.MapSurface do
   prop :placing, :boolean
   prop :trip_id, :string
 
+  state :box, :map
+  state :pointer, :map
+  state :pointer_sent, :map
+  state :pointer_ticking, :boolean
+
   def init(_props, component, _server) do
     component
     |> put_state(box: nil, pointer: nil, pointer_sent: nil, pointer_ticking: false)

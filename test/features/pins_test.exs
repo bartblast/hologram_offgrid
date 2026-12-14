@@ -7,8 +7,6 @@ defmodule Offgrid.Features.PinsTest do
   alias Wallaby.Element
 
   setup do
-    reset_data()
-
     [trip: create_trip()]
   end
 
@@ -220,7 +218,7 @@ defmodule Offgrid.Features.PinsTest do
 
   defp read_stop(id) do
     Stop
-    |> filter(id: id)
+    |> filter(id: ^id)
     |> one()
     |> DB.read()
   end

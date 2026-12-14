@@ -1,23 +1,18 @@
 defmodule Offgrid.Entities.TripTest do
-  # Not async: the Auth.can?/3 checks empty the database, which other modules write too.
-  use ExUnit.Case, async: false
+  # Each test gets a database of its own, rolled back when it ends.
+  use Hologram.Test.DatabaseCase, async: true
 
   import Offgrid.Entities.Trip, only: [new: 1]
-  import Offgrid.FeatureHelpers, only: [create_trip: 0, create_user: 2, reset_data: 0]
+  import Offgrid.FeatureHelpers, only: [create_trip: 0, create_user: 2]
 
   alias Hologram.Auth
   alias Hologram.Entity
   alias Offgrid.Entities.Trip
 
-  @basemap_id "01a05d37-84be-7b66-b163-1da2ce773bcf"
+  @basemap_id "035EiLpfQzZ7YerI5IykF4"
 
   describe "Auth.can?/3" do
-    # The rules read grants from the database, which only the feature run boots.
-    @describetag :feature
-
     setup do
-      reset_data()
-
       [trip: create_trip(), user: create_user("Nora Vale", "nora@offgrid.test")]
     end
 
@@ -36,7 +31,7 @@ defmodule Offgrid.Entities.TripTest do
 
     test "lets a member read and update the trip, but not delete it or change who is on it",
          %{trip: trip, user: user} do
-      :ok = Auth.grant_role(user, trip, :member)
+      :ok = Auth.grant_role(user, :member, trip)
 
       assert Auth.can?(user, :read, trip)
       assert Auth.can?(user, :update, trip)
@@ -47,7 +42,7 @@ defmodule Offgrid.Entities.TripTest do
     # The organizer extends the member, so every member rule reaches an organizer without being
     # written twice.
     test "lets an organizer delete the trip and change who is on it", %{trip: trip, user: user} do
-      :ok = Auth.grant_role(user, trip, :organizer)
+      :ok = Auth.grant_role(user, :organizer, trip)
 
       assert Auth.can?(user, :read, trip)
       assert Auth.can?(user, :update, trip)

@@ -9,8 +9,6 @@ defmodule Offgrid.Features.TripsTest do
   alias Offgrid.Pages.TripsPage
 
   setup do
-    reset_data()
-
     [basemap: create_basemap("Japan", "japan")]
   end
 
@@ -73,7 +71,7 @@ defmodule Offgrid.Features.TripsTest do
   # that made it never named it to us.
   defp trip_id do
     Trip
-    |> order_by(:created_at)
+    |> sort(created_at)
     |> one()
     |> DB.read()
     |> Map.fetch!(:id)

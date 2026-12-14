@@ -12,7 +12,7 @@ defmodule Offgrid.Components.Terrain do
   alias Offgrid.Entities.Trip
   alias Offgrid.Queries
 
-  prop :trip, Trip, from_query: &trip_query/1
+  derived :trip, Trip, fn trip_id -> trip_query(trip_id) end
   prop :trip_id, :string, default: nil
 
   def template do

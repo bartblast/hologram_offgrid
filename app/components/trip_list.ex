@@ -16,7 +16,7 @@ defmodule Offgrid.Components.TripList do
   alias Offgrid.Pages.TripPage
   alias Offgrid.Utils.DateFormat
 
-  prop :trips, [Trip], from_query: &trips_query/0
+  derived :trips, [Trip], &trips_query/0
 
   def template do
     ~HOLO"""
@@ -44,7 +44,7 @@ defmodule Offgrid.Components.TripList do
 
   defp trips_query do
     Trip
-    |> include(:basemap)
-    |> order_by([{:created_at, :desc}])
+    |> include(basemap)
+    |> sort(created_at: :desc)
   end
 end

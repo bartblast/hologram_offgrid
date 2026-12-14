@@ -14,7 +14,10 @@ defmodule Offgrid.Components.MemberInput do
 
   prop :on_add, :atom, required: true
   prop :target, :string, required: true
-  prop :users, [User], from_query: &users_query/0
+  derived :users, [User], &users_query/0
+
+  state :email, :string
+  state :error, :string
 
   # Rendered with the new trip form on the server, and in the members popover on the client.
   def init(_props, component, _server), do: blank(component)
@@ -39,7 +42,7 @@ defmodule Offgrid.Components.MemberInput do
   end
 
   def action(:add, _params, component) do
-    case Enum.find(component.props.users, &(&1.email == component.state.email)) do
+    case Enum.find(component.derived.users, &(&1.email == component.state.email)) do
       nil ->
         put_state(component, :error, "Nobody here uses that address.")
 
@@ -60,5 +63,5 @@ defmodule Offgrid.Components.MemberInput do
 
   defp blank(component), do: put_state(component, email: "", error: nil)
 
-  defp users_query, do: order_by(User, :email)
+  defp users_query, do: sort(User, email)
 end

@@ -1,10 +1,9 @@
 # Seeds the maps the app offers, four accounts, and the trips they share. Idempotent - a row
 # already there is left alone, so running this twice is safe.
 #
-#     HOLOGRAM_START=1 mix run priv/seeds.exs
+#     mix holo.db.reset
 #
-# HOLOGRAM_START=1 matters: in dev and test the data layer does not start without it,
-# and DB.create has nothing to write to.
+# The reset rebuilds the database and runs this file, past the access rules.
 #
 # A trip's stops, ink and remarks are only written together with the trip itself. A trip that
 # already exists is skipped whole, so a second run never adds a copy of anything inside it.
@@ -26,7 +25,7 @@ alias Offgrid.Utils.SVG
 find_or_create = fn entity_type, match, attrs, label ->
   existing =
     entity_type
-    |> filter(match)
+    |> filter(^match)
     |> one()
     |> DB.read()
 
@@ -125,7 +124,7 @@ for attrs <- [
       }
     ] do
   case find_or_create.(Trip, [name: attrs.name], attrs, attrs.name) do
-    {:created, trip} -> :ok = Auth.grant_role(people.bart, trip, :organizer)
+    {:created, trip} -> :ok = Auth.grant_role(people.bart, :organizer, trip)
     {:existing, _trip} -> :ok
   end
 end
@@ -143,10 +142,10 @@ case find_or_create.(Trip, [name: japan_attrs.name], japan_attrs, japan_attrs.na
 
   {:created, japan} ->
     # Granted in this order on purpose: the cast's colours go by join order.
-    :ok = Auth.grant_role(people.bart, japan, :organizer)
-    :ok = Auth.grant_role(people.emilia, japan, :member)
-    :ok = Auth.grant_role(people.indiana, japan, :member)
-    :ok = Auth.grant_role(people.lara, japan, :member)
+    :ok = Auth.grant_role(people.bart, :organizer, japan)
+    :ok = Auth.grant_role(people.emilia, :member, japan)
+    :ok = Auth.grant_role(people.indiana, :member, japan)
+    :ok = Auth.grant_role(people.lara, :member, japan)
 
     # Real coordinates - the map they are drawn on is stylised, the places are not.
     stops =

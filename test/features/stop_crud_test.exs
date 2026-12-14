@@ -4,8 +4,6 @@ defmodule Offgrid.Features.StopCrudTest do
   alias Offgrid.Pages.TripPage
 
   setup do
-    reset_data()
-
     [trip: create_trip()]
   end
 

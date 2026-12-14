@@ -3,16 +3,12 @@
 # only when they are included, so the unit run stays fast.
 ExUnit.start(exclude: [:feature])
 
+# Compiles the app to JavaScript, restarts Hologram with its full supervisor tree, and gives
+# this run databases of its own, which Hologram.Test.DatabaseCase and Hologram.Test.E2ECase
+# lease one per test.
+Hologram.Test.setup()
+
 if :feature in ExUnit.configuration()[:include] do
-  # Creates the test database when absent and drops the Hologram schemas, so every run
-  # converges from scratch. Runs before anything connects a pool, and after ExUnit.start/1 -
-  # that is how it recognizes the test env.
-  Hologram.Test.DatabaseBootstrap.run!()
-
-  # Compiles the app to JavaScript, restarts Hologram with its full supervisor tree, and
-  # converges the database schema to the entities the app declares.
-  Hologram.Test.setup()
-
   # Kill headless browsers orphaned by a hard-interrupted run. chromedriver launches Chrome
   # with --test-type=webdriver, so this matches only browsers Wallaby spawned, never a real
   # one. pkill is Unix-only, so the guard makes this a no-op rather than a crash elsewhere.

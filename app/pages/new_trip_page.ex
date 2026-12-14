@@ -24,6 +24,13 @@ defmodule Offgrid.Pages.NewTripPage do
 
   middleware Offgrid.Middleware.RequireSession
 
+  state :basemap_id, :string
+  state :ends_on, :string
+  state :error, :string
+  state :invites, :list
+  state :name, :string
+  state :starts_on, :string
+
   def init(_params, component, _server) do
     put_state(component,
       basemap_id: nil,
@@ -154,7 +161,7 @@ defmodule Offgrid.Pages.NewTripPage do
 
     # The create wrote the organizer grant these need into the same batch, so the browser
     # already knows whose trip it is.
-    Enum.each(state.invites, &Auth.grant_role(&1, trip, :member))
+    Enum.each(state.invites, &Auth.grant_role(&1, :member, trip))
 
     # The server may not have the trip yet, but the trip screen reads the same local rows, so
     # there is nothing to wait for.
