@@ -1,9 +1,9 @@
 defmodule Offgrid.Entities.SketchTest do
-  # Each test gets a database of its own, rolled back when it ends.
+  # Each test sees only its own rows, rolled back when it ends.
   use Hologram.Test.DatabaseCase, async: true
 
   import Offgrid.Entities.Sketch, only: [new: 1]
-  import Offgrid.FeatureHelpers, only: [create_trip: 0, create_user: 2]
+  import Offgrid.FeatureHelpers, only: [create_trip: 1, create_user: 2, unique: 1]
 
   alias Hologram.Auth
   alias Hologram.Entity
@@ -15,7 +15,10 @@ defmodule Offgrid.Entities.SketchTest do
 
   describe "Auth.can?/3" do
     setup do
-      [trip: create_trip(), user: create_user("Nora Vale", "nora@offgrid.test")]
+      [
+        trip: create_trip(unique("japan")),
+        user: create_user("Nora Vale", "#{unique("nora")}@offgrid.test")
+      ]
     end
 
     test "lets a member draw on their trip", %{trip: trip, user: user} do
@@ -34,7 +37,7 @@ defmodule Offgrid.Entities.SketchTest do
 
     test "refuses a member drawing in somebody else's name", %{trip: trip, user: user} do
       :ok = Auth.grant_role(user, :member, trip)
-      other = create_user("Tom Reyes", "tom@offgrid.test")
+      other = create_user("Tom Reyes", "#{unique("tom")}@offgrid.test")
 
       sketch = new(author_id: other.id, color: "#ff2d55", path: @path, trip_id: trip.id)
 

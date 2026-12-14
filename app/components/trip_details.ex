@@ -19,10 +19,6 @@ defmodule Offgrid.Components.TripDetails do
   prop :trip_id, :string
   prop :user_id, :string
 
-  # Mounts in a page that is already loaded, and a component initialized on the client needs
-  # init/2 even when it has nothing to set up.
-  def init(_props, component), do: component
-
   def template do
     ~HOLO"""
     {%if @trip}

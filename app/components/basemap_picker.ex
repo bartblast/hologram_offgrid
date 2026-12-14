@@ -20,9 +20,6 @@ defmodule Offgrid.Components.BasemapPicker do
   prop :selected_id, :string, default: nil
   prop :target, :string, required: true
 
-  # Mounts inside `TripBasemapPicker` in a page that is already loaded, so it needs init/2.
-  def init(_props, component), do: component
-
   def template do
     ~HOLO"""
     <div class="thumbs">

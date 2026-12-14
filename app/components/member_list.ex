@@ -25,9 +25,6 @@ defmodule Offgrid.Components.MemberList do
   prop :trip_id, :string
   prop :user_id, :string
 
-  # Mounts when the members popover opens in a page that is already loaded, so it needs init/2.
-  def init(_props, component), do: component
-
   def template do
     ~HOLO"""
     {%for row <- rows(@grants, @present, @user_id, @trip)}

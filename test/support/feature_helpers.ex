@@ -111,11 +111,13 @@ defmodule Offgrid.FeatureHelpers do
   end
 
   @doc """
-  Creates a trip on a new Japan basemap and returns the trip.
+  Creates a trip on a new Japan basemap and returns the trip. The map is drawn as Japan only
+  under the slug `"japan"`, so the feature tests keep it. Async unit tests share one database,
+  where a slug written twice makes the second test wait, so they pass `unique("japan")`.
   """
-  @spec create_trip() :: struct
-  def create_trip do
-    basemap = create_basemap("Japan", "japan")
+  @spec create_trip(String.t()) :: struct
+  def create_trip(slug \\ "japan") do
+    basemap = create_basemap("Japan", slug)
 
     %{
       basemap_id: basemap.id,
@@ -315,6 +317,13 @@ defmodule Offgrid.FeatureHelpers do
     |> Browser.fill_in(css("#sign_up_password"), with: password)
     |> Browser.click(button("Create account"))
   end
+
+  @doc """
+  Returns the given text with a number no other call returns appended, for the unique values
+  async unit tests write, like `"nora-17"`.
+  """
+  @spec unique(String.t()) :: String.t()
+  def unique(text), do: "#{text}-#{System.unique_integer([:positive])}"
 
   defp apply_at(query, elements) do
     case {Query.at_number(query), length(elements)} do

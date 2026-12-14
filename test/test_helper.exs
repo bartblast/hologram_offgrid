@@ -1,6 +1,6 @@
 # Feature tests drive a real browser and are excluded by default: `mix test` runs the unit
-# tests, `mix test --only feature` the browser ones. What the browser needs is booted below
-# only when they are included, so the unit run stays fast.
+# tests, `mix test --only feature` the browser ones. Hologram is set up for every run, and the
+# browser is booted below only when feature tests are included, so the unit run stays fast.
 ExUnit.start(exclude: [:feature])
 
 # Compiles the app to JavaScript, restarts Hologram with its full supervisor tree, and gives

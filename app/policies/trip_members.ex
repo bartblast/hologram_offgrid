@@ -11,6 +11,8 @@ defmodule Offgrid.Policies.TripMembers do
   An update line checks the trip as stored, before the change, so `to:` alone would let a
   member point the entity at a trip they aren't on. `has_role(:member, new(trip))` checks the
   trip the update leaves it on as well, which is the stored one when the trip doesn't change.
+  That check counts only a member role on that one trip, so a member grant on every trip at
+  once, which the app never makes, doesn't cover updates.
   """
 
   use Hologram.Policy

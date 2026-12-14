@@ -1,5 +1,5 @@
 defmodule Offgrid.Components.MapSurfaceTest do
-  # Each test gets a database of its own, rolled back when it ends.
+  # Each test sees only its own rows, rolled back when it ends.
   use Hologram.Test.DatabaseCase, async: true
 
   import Offgrid.FeatureHelpers
@@ -10,8 +10,8 @@ defmodule Offgrid.Components.MapSurfaceTest do
   alias Offgrid.Components.MapSurface
 
   setup do
-    trip = create_trip()
-    user = create_user("Nora Vale", "nora@offgrid.test")
+    trip = create_trip(unique("japan"))
+    user = create_user("Nora Vale", "#{unique("nora")}@offgrid.test")
 
     :ok = Auth.grant_role(user, :member, trip)
 
