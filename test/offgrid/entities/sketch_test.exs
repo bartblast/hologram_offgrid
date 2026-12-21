@@ -1,30 +1,28 @@
 defmodule Offgrid.Entities.SketchTest do
-  # Not async: the Auth.can?/3 checks empty the database, which other modules write too.
-  use ExUnit.Case, async: false
+  # Each test sees only its own rows, rolled back when it ends.
+  use Hologram.Test.DatabaseCase, async: true
 
   import Offgrid.Entities.Sketch, only: [new: 1]
-  import Offgrid.FeatureHelpers, only: [create_trip: 0, create_user: 2, reset_data: 0]
+  import Offgrid.FeatureHelpers, only: [create_trip: 1, create_user: 2, unique: 1]
 
   alias Hologram.Auth
   alias Hologram.Entity
   alias Offgrid.Entities.Sketch
 
-  @author_id "01a05d36-4826-77cc-b885-6bb4a30a5ba5"
+  @author_id "035EiLnRb6cLNoFi4rm91W"
   @path "M135.7681,-35.0116 L139.6503,-35.6762"
-  @trip_id "01a05d99-76cf-73b7-bf0e-4045ea59b4f1"
+  @trip_id "035EiLou9oiLKXeepHhpcl"
 
   describe "Auth.can?/3" do
-    # The rules read grants from the database, which only the feature run boots.
-    @describetag :feature
-
     setup do
-      reset_data()
-
-      [trip: create_trip(), user: create_user("Nora Vale", "nora@offgrid.test")]
+      [
+        trip: create_trip(unique("japan")),
+        user: create_user("Nora Vale", "#{unique("nora")}@offgrid.test")
+      ]
     end
 
     test "lets a member draw on their trip", %{trip: trip, user: user} do
-      :ok = Auth.grant_role(user, trip, :member)
+      :ok = Auth.grant_role(user, :member, trip)
 
       sketch = new(author_id: user.id, color: "#ff2d55", path: @path, trip_id: trip.id)
 
@@ -38,8 +36,8 @@ defmodule Offgrid.Entities.SketchTest do
     end
 
     test "refuses a member drawing in somebody else's name", %{trip: trip, user: user} do
-      :ok = Auth.grant_role(user, trip, :member)
-      other = create_user("Tom Reyes", "tom@offgrid.test")
+      :ok = Auth.grant_role(user, :member, trip)
+      other = create_user("Tom Reyes", "#{unique("tom")}@offgrid.test")
 
       sketch = new(author_id: other.id, color: "#ff2d55", path: @path, trip_id: trip.id)
 

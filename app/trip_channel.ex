@@ -23,7 +23,7 @@ defmodule Offgrid.TripChannel do
   def initials(user_id) do
     user =
       User
-      |> filter(id: user_id)
+      |> filter(id: ^user_id)
       |> one()
       |> DB.read()
 

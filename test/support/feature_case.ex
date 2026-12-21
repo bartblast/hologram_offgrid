@@ -32,8 +32,12 @@ defmodule Offgrid.FeatureCase do
 
   alias Hologram.Test.FeatureHelpers
 
-  using do
+  using opts do
     quote do
+      # Gives each test an empty database of its own, and the browsers Wallaby starts carry
+      # the test's request token so their requests reach it.
+      use Hologram.Test.E2ECase, unquote(opts)
+
       ExUnit.Case.register_attribute(__MODULE__, :sessions)
 
       @moduletag :feature
@@ -53,7 +57,7 @@ defmodule Offgrid.FeatureCase do
         ]
 
       import Wallaby.Feature
-      import Wallaby.Query
+      import Wallaby.Query, except: [count: 1]
 
       setup context do
         FeatureHelpers.start_sessions(context)

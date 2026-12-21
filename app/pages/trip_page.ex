@@ -65,6 +65,24 @@ defmodule Offgrid.Pages.TripPage do
 
   middleware Offgrid.Middleware.RequireSession
 
+  state :cursors, :map
+  state :details_open, :boolean
+  state :editing, :map
+  state :focused_field, :atom
+  state :initials, :string
+  state :join_tries, :integer
+  state :maps_open, :boolean
+  state :members_open, :boolean
+  state :mode, :atom
+  state :open_stop_id, :string
+  state :panel_open, :boolean
+  state :ping, :map
+  state :present, :list
+  state :presence_seq, :integer
+  state :trip_id, :string
+  state :tz_offset, :integer
+  state :user_id, :string
+
   # Nothing here checks that the id names a trip this person may see. The queries are the
   # check, and the trip's rules give them no rows for a trip that is not theirs.
   def init(params, component, server) do

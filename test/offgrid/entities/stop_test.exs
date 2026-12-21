@@ -1,28 +1,28 @@
 defmodule Offgrid.Entities.StopTest do
-  # Not async: the Auth.can?/3 checks empty the database, which other modules write too.
-  use ExUnit.Case, async: false
+  # Each test sees only its own rows, rolled back when it ends.
+  use Hologram.Test.DatabaseCase, async: true
 
   import Offgrid.Entities.Stop, only: [new: 1]
-  import Offgrid.FeatureHelpers, only: [create_trip: 0, create_user: 2, reset_data: 0]
+  import Offgrid.FeatureHelpers, only: [create_trip: 1, create_user: 2, unique: 1]
 
   alias Hologram.Auth
+  alias Hologram.DB
   alias Hologram.Entity
   alias Offgrid.Entities.Stop
+  alias Offgrid.Entities.Trip
 
-  @trip_id "01a05d38-ffc6-7db6-8bc1-152cf7dca119"
+  @trip_id "035EiLoAjQkdyf7MaSTYMe"
 
   describe "Auth.can?/3" do
-    # The rules read grants from the database, which only the feature run boots.
-    @describetag :feature
-
     setup do
-      reset_data()
-
-      [trip: create_trip(), user: create_user("Nora Vale", "nora@offgrid.test")]
+      [
+        trip: create_trip(unique("japan")),
+        user: create_user("Nora Vale", "#{unique("nora")}@offgrid.test")
+      ]
     end
 
     test "lets a member do anything to a stop on their trip", %{trip: trip, user: user} do
-      :ok = Auth.grant_role(user, trip, :member)
+      :ok = Auth.grant_role(user, :member, trip)
 
       stop = new(date: ~D[2026-03-30], name: "Ryokan", trip_id: trip.id)
 
@@ -38,9 +38,35 @@ defmodule Offgrid.Entities.StopTest do
       refute Auth.can?(user, :create, stop)
     end
 
+    test "lets a member move a stop only into another trip they are on", %{trip: trip, user: user} do
+      :ok = Auth.grant_role(user, :member, trip)
+
+      other =
+        [
+          basemap_id: trip.basemap_id,
+          ends_on: ~D[2026-08-14],
+          name: "Iceland, ring road",
+          starts_on: ~D[2026-08-01]
+        ]
+        |> Trip.new()
+        |> DB.create!()
+
+      stop =
+        [date: ~D[2026-03-30], name: "Ryokan", trip_id: trip.id]
+        |> new()
+        |> DB.create!()
+
+      refute Auth.can?(user, :update, stop, trip_id: other.id)
+      assert Auth.can?(user, :update, stop, name: "Onsen")
+
+      :ok = Auth.grant_role(user, :member, other)
+
+      assert Auth.can?(user, :update, stop, trip_id: other.id)
+    end
+
     # An organizer's role extends the member's, so the member rules reach organizers too.
     test "lets an organizer do anything to a stop on their trip", %{trip: trip, user: user} do
-      :ok = Auth.grant_role(user, trip, :organizer)
+      :ok = Auth.grant_role(user, :organizer, trip)
 
       stop = new(date: ~D[2026-03-30], name: "Ryokan", trip_id: trip.id)
 

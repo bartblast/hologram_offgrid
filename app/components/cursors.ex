@@ -5,8 +5,8 @@ defmodule Offgrid.Components.Cursors do
 
   The positions are broadcasts the page keeps in its state, as percentages of the map so a
   cursor lands in the same place at any size, and drops once nothing newer arrives. This
-  component adds each person's `Offgrid.MemberColor`, which needs the trip's member list, and
-  only a component can hold a query.
+  component adds each person's `Offgrid.MemberColor`, which needs the trip's member list,
+  read through a derived field.
   """
 
   use Hologram.Component
@@ -16,7 +16,7 @@ defmodule Offgrid.Components.Cursors do
   alias Offgrid.Queries
 
   prop :cursors, :map
-  prop :grants, [RoleGrant], from_query: &members_query/1
+  derived :grants, [RoleGrant], fn trip_id -> members_query(trip_id) end
   prop :trip_id, :string
   prop :user_id, :string
 

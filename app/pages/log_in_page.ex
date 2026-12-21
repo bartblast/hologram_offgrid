@@ -22,9 +22,9 @@ defmodule Offgrid.Pages.LogInPage do
 
   middleware Offgrid.Middleware.GuestOnly
 
-  def init(_params, component, _server) do
-    put_state(component, email: "", error: nil, password: "")
-  end
+  state :email, :string, default: ""
+  state :error, :string, default: nil
+  state :password, :string, default: ""
 
   def template do
     ~HOLO"""
@@ -92,7 +92,7 @@ defmodule Offgrid.Pages.LogInPage do
   def command(:log_in, params, server) do
     user =
       User
-      |> filter(email: params.email)
+      |> filter(email: ^params.email)
       |> one()
       |> DB.read()
 

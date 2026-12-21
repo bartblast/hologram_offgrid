@@ -11,10 +11,9 @@ defmodule Offgrid.Features.TripPageTest do
   alias Offgrid.Entities.User
   alias Offgrid.Pages.TripPage
   alias Offgrid.Pages.TripsPage
+  alias Wallaby.Element
 
   setup do
-    reset_data()
-
     [trip: create_trip()]
   end
 
@@ -37,7 +36,7 @@ defmodule Offgrid.Features.TripPageTest do
 
       # A member of BOTH, so that what keeps the two itineraries apart is the address and not
       # the policy. Being on one trip and not the other would prove nothing about scoping.
-      :ok = Auth.grant_role(signed_in_user(), other_trip, :member)
+      :ok = Auth.grant_role(signed_in_user(), :member, other_trip)
 
       session
       # The header names the trip in the address.
@@ -58,7 +57,8 @@ defmodule Offgrid.Features.TripPageTest do
       # Two offline browsers can still cross them - one moves the start, the other the end, and
       # the last write wins per column - so a crossed pair is a state the calendar has to
       # survive.
-      :ok = DB.update(Trip, trip.id, %{ends_on: ~D[2026-03-28], starts_on: ~D[2026-04-06]})
+      {:ok, _trip} =
+        DB.update(Trip, trip.id, %{ends_on: ~D[2026-03-28], starts_on: ~D[2026-04-06]})
 
       create_stop(trip, date: ~D[2026-03-28], name: "Fushimi Inari")
 
@@ -86,7 +86,7 @@ defmodule Offgrid.Features.TripPageTest do
       create_stop(other_trip, date: ~D[2026-05-15], name: "Old Town at dusk")
 
       session = sign_in(session, trip)
-      :ok = Auth.grant_role(signed_in_user(), other_trip, :member)
+      :ok = Auth.grant_role(signed_in_user(), :member, other_trip)
 
       # Japan runs 28 Mar to 6 Apr: ten days, and a dot on the one that has a stop.
       session
@@ -127,6 +127,25 @@ defmodule Offgrid.Features.TripPageTest do
       |> visit(TripPage, id: trip.id)
       |> assert_text(css(".lp-title"), "Japan, cherry run")
       |> assert_text(css(".lp-dates"), "10 – 10 APR")
+    end
+
+    feature "brings a trip's saved name back when its field is left blank",
+            %{session: session, trip: trip} do
+      session
+      |> sign_in(trip)
+      |> click(css(".lp-title"))
+      # Backspaces rather than `fill_in/3`, whose clear fires no input event.
+      |> send_keys(css("#details_name"), List.duplicate(:backspace, 40))
+      |> assert_text(css("#details_name_error"), "Give the trip a name.")
+      |> assert_has(css("#details_name[aria-invalid=true][aria-describedby=details_name_error]"))
+      |> assert_text(css(".lp-title"), "Japan, blossom run")
+      # Leaving the field gives up on the blank name.
+      |> click(css("#details_starts_on"))
+      |> refute_has(css("#details_name_error"))
+      |> find(css("#details_name"), &assert(Element.value(&1) == "Japan, blossom run"))
+      |> await_pending_writes(0)
+
+      assert [%Trip{name: "Japan, blossom run"}] = DB.read(Trip)
     end
 
     feature "moves a trip's end from its own card", %{session: session, trip: trip} do

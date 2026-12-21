@@ -4,8 +4,6 @@ defmodule Offgrid.Features.MembersTest do
   alias Hologram.Auth
 
   setup do
-    reset_data()
-
     [trip: create_trip()]
   end
 
@@ -27,7 +25,7 @@ defmodule Offgrid.Features.MembersTest do
   feature "an organizer removes somebody from the trip", %{session: session, trip: trip} do
     anna = create_user("Anna Kim", "anna@offgrid.test")
 
-    :ok = Auth.grant_role(anna, trip, :member)
+    :ok = Auth.grant_role(anna, :member, trip)
 
     session
     |> sign_in(trip, role: :organizer)
@@ -66,8 +64,8 @@ defmodule Offgrid.Features.MembersTest do
   feature "shows a person holding two roles once", %{session: session, trip: trip} do
     anna = create_user("Anna Kim", "anna@offgrid.test")
 
-    :ok = Auth.grant_role(anna, trip, :member)
-    :ok = Auth.grant_role(anna, trip, :organizer)
+    :ok = Auth.grant_role(anna, :member, trip)
+    :ok = Auth.grant_role(anna, :organizer, trip)
 
     session
     # Signing in grants this browser's user :member on the trip.
@@ -83,7 +81,7 @@ defmodule Offgrid.Features.MembersTest do
   feature "shows a member the list without the remove controls", %{session: session, trip: trip} do
     anna = create_user("Anna Kim", "anna@offgrid.test")
 
-    :ok = Auth.grant_role(anna, trip, :member)
+    :ok = Auth.grant_role(anna, :member, trip)
 
     session
     |> sign_in(trip)
@@ -98,7 +96,7 @@ defmodule Offgrid.Features.MembersTest do
   feature "shows everyone on the trip", %{session: session, trip: trip} do
     anna = create_user("Anna Kim", "anna@offgrid.test")
 
-    :ok = Auth.grant_role(anna, trip, :organizer)
+    :ok = Auth.grant_role(anna, :organizer, trip)
 
     session
     # Signing in grants this browser's user :member on the trip.

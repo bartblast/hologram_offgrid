@@ -10,8 +10,6 @@ defmodule Offgrid.Features.CommentsTest do
   alias Wallaby.Element
 
   setup do
-    reset_data()
-
     trip = create_trip()
     stop = create_stop(trip, date: ~D[2026-03-29], name: "Ryokan")
 
@@ -27,8 +25,8 @@ defmodule Offgrid.Features.CommentsTest do
     anna = create_user("Anna Kim", "anna@offgrid.test")
 
     # Tom joined first, then Anna - which is what decides their colours, not who spoke first.
-    :ok = Auth.grant_role(tom, trip, :member)
-    :ok = Auth.grant_role(anna, trip, :member)
+    :ok = Auth.grant_role(tom, :member, trip)
+    :ok = Auth.grant_role(anna, :member, trip)
 
     # Tom spoke first, so his remark is first whatever the alphabet says.
     create_comment(tom, stop, "Onsen booked. Dinner is not, someone call them before Friday")
@@ -101,7 +99,7 @@ defmodule Offgrid.Features.CommentsTest do
     [comment] =
       Comment
       |> filter(body: "I can call tomorrow morning")
-      |> include(:author)
+      |> include(author)
       |> DB.read()
 
     assert comment.author.email == "member@offgrid.test"

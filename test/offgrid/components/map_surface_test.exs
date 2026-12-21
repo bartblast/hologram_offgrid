@@ -1,6 +1,6 @@
 defmodule Offgrid.Components.MapSurfaceTest do
-  # The command asks the trip's grants, and only the feature run boots the database.
-  use ExUnit.Case, async: false
+  # Each test sees only its own rows, rolled back when it ends.
+  use Hologram.Test.DatabaseCase, async: true
 
   import Offgrid.FeatureHelpers
 
@@ -9,15 +9,11 @@ defmodule Offgrid.Components.MapSurfaceTest do
   alias Hologram.Server.Broadcast
   alias Offgrid.Components.MapSurface
 
-  @moduletag :feature
-
   setup do
-    reset_data()
+    trip = create_trip(unique("japan"))
+    user = create_user("Nora Vale", "#{unique("nora")}@offgrid.test")
 
-    trip = create_trip()
-    user = create_user("Nora Vale", "nora@offgrid.test")
-
-    :ok = Auth.grant_role(user, trip, :member)
+    :ok = Auth.grant_role(user, :member, trip)
 
     [server: %Server{session_id: "nora-session", user_id: user.id}, trip: trip, user: user]
   end

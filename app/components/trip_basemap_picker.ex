@@ -13,12 +13,8 @@ defmodule Offgrid.Components.TripBasemapPicker do
   alias Offgrid.Entities.Trip
   alias Offgrid.Queries
 
-  prop :trip, Trip, from_query: &trip_query/1
+  derived :trip, Trip, fn trip_id -> trip_query(trip_id) end
   prop :trip_id, :string
-
-  # Mounts in a page that is already loaded, and a component initialized on the client needs
-  # init/2 even when it has nothing to set up.
-  def init(_props, component), do: component
 
   def template do
     ~HOLO"""

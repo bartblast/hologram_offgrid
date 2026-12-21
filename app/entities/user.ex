@@ -9,10 +9,8 @@ defmodule Offgrid.Entities.User do
 
   use Hologram.Entity, user: true
 
-  # min_length, because an empty string satisfies required, and without it the unique index
-  # would refuse the second account with an empty email.
-  attribute :email, :string, min_length: 1, unique: true
-  attribute :name, :string, min_length: 1
+  attribute :email, :string, unique: true
+  attribute :name, :string
   attribute :password_hash, :string, server_only: true
 
   allow :read

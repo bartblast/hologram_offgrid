@@ -44,11 +44,11 @@ defmodule Offgrid.MixProject do
       {:phoenix, "~> 1.7.20"},
       # Phoenix renders its HTML error pages through Phoenix.HTML's engine.
       {:phoenix_html, "~> 4.1"},
-      {:jason, "~> 1.2"},
+      {:jason, "~> 1.3"},
       {:bandit, "~> 1.5"},
       {:bcrypt_elixir, "~> 3.0"},
       {:wallaby, "~> 0.30", only: :test},
-      {:hologram, github: "bartblast/hologram", ref: "dcd4885cef91d5f98e715abd868376a68148a62f"},
+      {:hologram, "~> 0.13.1"},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:ex_check, "~> 0.16", only: [:dev, :test], runtime: false},
@@ -67,9 +67,6 @@ defmodule Offgrid.MixProject do
   defp aliases do
     [
       setup: ["deps.get", "assets.setup"],
-      # Hologram stays off in dev and test unless HOLOGRAM_START is set, and the seeds write
-      # through it.
-      seed: [fn _args -> System.put_env("HOLOGRAM_START", "1") end, "run priv/seeds.exs"],
       "assets.setup": ["cmd --cd assets npm install"],
       "assets.deploy": ["phx.digest"],
       eslint:

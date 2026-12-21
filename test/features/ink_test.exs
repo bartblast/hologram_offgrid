@@ -8,8 +8,6 @@ defmodule Offgrid.Features.InkTest do
   alias Wallaby.Element
 
   setup do
-    reset_data()
-
     [trip: create_trip()]
   end
 
@@ -54,7 +52,7 @@ defmodule Offgrid.Features.InkTest do
 
     [sketch] =
       Sketch
-      |> include(:author)
+      |> include(author)
       |> DB.read()
 
     assert sketch.author.email == "member@offgrid.test"

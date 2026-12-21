@@ -5,8 +5,6 @@ defmodule Offgrid.Features.PingTest do
   alias Offgrid.Entities.Stop
 
   setup do
-    reset_data()
-
     [trip: create_trip()]
   end
 

@@ -1516,6 +1516,11 @@ label {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
+/* A field holding a value that wasn't saved, with its .err message below. */
+.inp[aria-invalid="true"] {
+  border-color: #d70015;
+}
+
 .cal {
   display: grid;
   grid-template-columns: repeat(5, 1fr);

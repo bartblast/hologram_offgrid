@@ -3,8 +3,8 @@ defmodule Offgrid.Components.TripHeader do
   The trip's name and dates, at the top of the itinerary panel. Clicking the name opens the
   trip details card.
 
-  A component because a page cannot hold a query prop, and edits from the details card should
-  show here without a reload. For a trip this person may not read, the header is empty.
+  It reads the trip through a derived field, so edits from the details card show here without
+  a reload. For a trip this person may not read, the header is empty.
   """
 
   use Hologram.Component
@@ -13,7 +13,7 @@ defmodule Offgrid.Components.TripHeader do
   alias Offgrid.Queries
   alias Offgrid.Utils.DateFormat
 
-  prop :trip, Trip, from_query: &trip_query/1
+  derived :trip, Trip, fn trip_id -> trip_query(trip_id) end
   prop :trip_id, :string
 
   def template do

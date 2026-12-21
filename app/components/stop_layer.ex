@@ -22,11 +22,11 @@ defmodule Offgrid.Components.StopLayer do
   alias Offgrid.Utils.CSS
 
   prop :open_stop_id, :string, default: nil
-  prop :stops, [Stop], from_query: &stops_query/1
-  prop :trip, Trip, from_query: &trip_query/1
+  derived :stops, [Stop], fn trip_id -> stops_query(trip_id) end
+  derived :trip, Trip, fn trip_id -> trip_query(trip_id) end
   prop :trip_id, :string
 
-  def init(_props, component, _server), do: put_state(component, :drag, nil)
+  state :drag, :map, default: nil
 
   def template do
     ~HOLO"""
@@ -54,7 +54,7 @@ defmodule Offgrid.Components.StopLayer do
   # A press that never moved writes nothing. It is a click, and the pin's own binding opens the
   # stop, as it also does when a drag ends over the pin.
   def action(:drag_finish, _params, component) do
-    drop(component, component.state.drag, component.props.trip)
+    drop(component, component.state.drag, component.derived.trip)
   end
 
   # In hundredths of the map, which is what the pin's style takes, whatever the map's size.

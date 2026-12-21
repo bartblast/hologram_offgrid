@@ -4,8 +4,6 @@ defmodule Offgrid.Features.PresenceTest do
   alias Hologram.Auth
 
   setup do
-    reset_data()
-
     [trip: create_trip()]
   end
 
@@ -49,7 +47,7 @@ defmodule Offgrid.Features.PresenceTest do
 
     # On the trip, never opened it today.
     anna = create_user("Anna Kim", "anna@offgrid.test")
-    :ok = Auth.grant_role(anna, trip, :member)
+    :ok = Auth.grant_role(anna, :member, trip)
 
     assert_text(one, css(".faces"), "TR")
 

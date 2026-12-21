@@ -2,8 +2,7 @@ defmodule Offgrid.Queries do
   @moduledoc """
   The queries more than one component or page reads, each written once.
 
-  `from_query:` takes a capture of a local function, so a component keeps a one-line `defp`
-  that calls in here.
+  A component's `derived` field calls in here, naming the props the query reads.
   """
 
   use Hologram.DB
@@ -20,8 +19,8 @@ defmodule Offgrid.Queries do
   @spec itinerary(String.t()) :: Query.t()
   def itinerary(trip_id) do
     Stop
-    |> filter(trip_id: trip_id)
-    |> order_by([:date, :time, :created_at])
+    |> filter(trip_id == ^trip_id)
+    |> sort([date, time, created_at])
   end
 
   @doc """
@@ -32,8 +31,8 @@ defmodule Offgrid.Queries do
   @spec members(String.t()) :: Query.t()
   def members(trip_id) do
     RoleGrant
-    |> filter(entity_id: [trip_id, nil], entity_type: Trip)
-    |> order_by(:created_at)
+    |> filter(entity_type == Trip and entity_id in [^trip_id, nil])
+    |> sort(created_at)
   end
 
   @doc """
@@ -42,7 +41,7 @@ defmodule Offgrid.Queries do
   @spec trip(String.t()) :: Query.t()
   def trip(trip_id) do
     Trip
-    |> filter(id: trip_id)
+    |> filter(id == ^trip_id)
     |> one()
   end
 
@@ -52,8 +51,8 @@ defmodule Offgrid.Queries do
   @spec trip_with_basemap(String.t()) :: Query.t()
   def trip_with_basemap(trip_id) do
     Trip
-    |> filter(id: trip_id)
-    |> include(:basemap)
+    |> filter(id == ^trip_id)
+    |> include(basemap)
     |> one()
   end
 end

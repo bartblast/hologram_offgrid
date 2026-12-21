@@ -8,8 +8,6 @@ defmodule Offgrid.Features.AuthTest do
 
   # A trip, because the trip screen is where a face proves a session was made.
   setup do
-    reset_data()
-
     [trip: create_trip()]
   end
 

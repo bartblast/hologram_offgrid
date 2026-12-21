@@ -17,9 +17,9 @@ defmodule Offgrid.Components.StopList do
   alias Offgrid.Utils.DateFormat
 
   prop :editing, :map, default: %{}
-  prop :grants, [RoleGrant], from_query: &members_query/1
+  derived :grants, [RoleGrant], fn trip_id -> members_query(trip_id) end
   prop :open_stop_id, :string, default: nil
-  prop :stops, [Stop], from_query: &stops_query/1
+  derived :stops, [Stop], fn trip_id -> stops_query(trip_id) end
   prop :trip_id, :string
   prop :user_id, :string, default: nil
 

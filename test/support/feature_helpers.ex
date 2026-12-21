@@ -8,10 +8,7 @@ defmodule Offgrid.FeatureHelpers do
   import Wallaby.Query, only: [button: 1, css: 1, css: 2]
 
   alias Hologram.Auth
-  alias Hologram.Auth.RoleGrant
   alias Hologram.DB
-  alias Hologram.DB.Connection
-  alias Hologram.DB.Mapper
   alias Offgrid.Entities.Basemap
   alias Offgrid.Entities.Comment
   alias Offgrid.Entities.Sketch
@@ -114,11 +111,13 @@ defmodule Offgrid.FeatureHelpers do
   end
 
   @doc """
-  Creates a trip on a new Japan basemap and returns the trip.
+  Creates a trip on a new Japan basemap and returns the trip. The map is drawn as Japan only
+  under the slug `"japan"`, so the feature tests keep it. Async unit tests share one database,
+  where a slug written twice makes the second test wait, so they pass `unique("japan")`.
   """
-  @spec create_trip() :: struct
-  def create_trip do
-    basemap = create_basemap("Japan", "japan")
+  @spec create_trip(String.t()) :: struct
+  def create_trip(slug \\ "japan") do
+    basemap = create_basemap("Japan", slug)
 
     %{
       basemap_id: basemap.id,
@@ -266,26 +265,6 @@ defmodule Offgrid.FeatureHelpers do
   end
 
   @doc """
-  Empties every table the app writes, in one statement - PostgreSQL refuses to truncate a
-  referenced table unless the tables referencing it go in the same statement.
-  """
-  @spec reset_data() :: :ok
-  def reset_data do
-    tables =
-      Enum.map_join(
-        [Comment, Sketch, Stop, Trip, RoleGrant, User, Basemap],
-        ", ",
-        fn entity_type ->
-          ~s("hologram_data"."#{Mapper.table_name(entity_type)}")
-        end
-      )
-
-    {:ok, _result} = Connection.query("TRUNCATE #{tables}", [])
-
-    :ok
-  end
-
-  @doc """
   Returns every point of the route on the map, in route order, as `{x, y}` in hundredths of
   the map.
 
@@ -338,6 +317,13 @@ defmodule Offgrid.FeatureHelpers do
     |> Browser.fill_in(css("#sign_up_password"), with: password)
     |> Browser.click(button("Create account"))
   end
+
+  @doc """
+  Returns the given text with a number no other call returns appended, for the unique values
+  async unit tests write, like `"nora-17"`.
+  """
+  @spec unique(String.t()) :: String.t()
+  def unique(text), do: "#{text}-#{System.unique_integer([:positive])}"
 
   defp apply_at(query, elements) do
     case {Query.at_number(query), length(elements)} do
@@ -392,7 +378,7 @@ defmodule Offgrid.FeatureHelpers do
 
   defp grant(_user, _trip, nil), do: :ok
 
-  defp grant(user, trip, role), do: Auth.grant_role(user, trip, role)
+  defp grant(user, trip, role), do: Auth.grant_role(user, role, trip)
 
   defp identity(nil, opts), do: {Keyword.fetch!(opts, :name), Keyword.fetch!(opts, :email)}
 

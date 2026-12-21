@@ -14,14 +14,12 @@ It runs inside a Phoenix endpoint, and every page, component and layout in it is
 
 ## Status
 
-Offgrid tracks Hologram's unreleased development: `mix.exs` pins the dependency to a commit
-rather than a Hex version.
+Offgrid runs on Hologram v0.13.1 from Hex, whose local-first data layer keeps the browser's
+database in sync with the server.
 
-Hologram's local-first data layer, which keeps the browser's database in sync with the server,
-is still being worked on, so expect small changes to how the app reads and writes data. Not
-everything here is how a Hologram app will look once that work lands, either. Presence (who is
-here, their pointers and what they are editing) is built by hand from realtime broadcasts, and
-the forms keep each field in page state themselves - both will get abstractions of their own in
+Not everything here is how a Hologram app will look for good, though. Presence (who is here,
+their pointers and what they are editing) is built by hand from realtime broadcasts, and the
+forms keep each field in page state themselves - both will get abstractions of their own in
 Hologram soon.
 
 ## Requirements
@@ -29,6 +27,7 @@ Hologram soon.
 - Elixir 1.19 or later and Erlang/OTP 28.1 or later
 - Node.js, for the formatting and linting tools `mix setup` installs
 - PostgreSQL 15 or later, running locally with a `postgres` user whose password is `postgres`
+  and who may create databases
 
 `.tool-versions` pins the exact Elixir, Erlang and Node.js versions CI uses.
 
@@ -38,17 +37,14 @@ Hologram soon.
 git clone https://github.com/bartblast/hologram_offgrid.git
 cd hologram_offgrid
 mix setup
-createdb -U postgres offgrid_dev
-mix seed
+mix holo.db.reset
 ```
 
-The seeds add the three maps a trip can be drawn on, four accounts, and three trips to look at -
-one of them with stops, ink and a remark on it. Running them again is safe: anything already
-there is left alone, including a trip you have since changed. To start over:
-
-```bash
-dropdb -U postgres offgrid_dev && createdb -U postgres offgrid_dev && mix seed
-```
+`mix holo.db.reset` creates the `offgrid_dev` database, builds it from the migrations and runs
+the seeds in `app/seeds.exs`. They add the three maps a trip can be drawn on, four accounts, and
+three trips to look at - one of them with stops, ink and a remark on it. To start over, run
+`mix holo.db.reset` again. It wipes everything, including trips you have made or changed since,
+and seeds the database afresh.
 
 ## Running it
 
@@ -58,7 +54,7 @@ mix holo
 
 Then open [localhost:4000](http://localhost:4000) and sign in as `bart@offgrid.test` with the
 password `japan-2026`. `mix holo` is `mix phx.server` with Hologram switched on - in dev and
-test it stays off unless `HOLOGRAM_START=1` is set, which `mix holo` and `mix seed` both do.
+test it stays off unless `HOLOGRAM_START=1` is set, which `mix holo` does.
 
 The other three accounts - `emilia@`, `indiana@` and `lara@offgrid.test`, same password - are
 on the Japan trip as well. Sign in as one of them in a second browser to see each other's
@@ -68,11 +64,12 @@ pointers, edits and ink live.
 
 ```bash
 mix test                  # everything that does not need a browser
-mix test --only feature   # feature tests, in a real browser, plus the tests that need the database
+mix test --only feature   # feature tests, in a real browser
 ```
 
-Feature tests drive Chrome through Wallaby, so they need Chrome and a matching ChromeDriver on
-your PATH. They create and reset their own `offgrid_test` database.
+Both need PostgreSQL. Each run builds fresh test databases of its own from the data model, so
+the `postgres` user has to be allowed to create databases. Feature tests drive Chrome through
+Wallaby, so they also need Chrome and a matching ChromeDriver on your PATH.
 
 ## Checks and formatting
 

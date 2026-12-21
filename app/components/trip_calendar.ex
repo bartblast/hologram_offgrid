@@ -18,13 +18,9 @@ defmodule Offgrid.Components.TripCalendar do
 
   prop :date, :date
   prop :stop_id, :string
-  prop :stops, [Stop], from_query: &stops_query/1
-  prop :trip, Trip, from_query: &trip_query/1
+  derived :stops, [Stop], fn trip_id -> stops_query(trip_id) end
+  derived :trip, Trip, fn trip_id -> trip_query(trip_id) end
   prop :trip_id, :string
-
-  # Mounts in a page that is already loaded, and a component initialized on the client needs
-  # init/2 even when it has nothing to set up.
-  def init(_props, component), do: component
 
   def template do
     ~HOLO"""
@@ -54,7 +50,7 @@ defmodule Offgrid.Components.TripCalendar do
     Enum.filter(stops, &(&1.date == day))
   end
 
-  defp stops_query(trip_id), do: filter(Stop, trip_id: trip_id)
+  defp stops_query(trip_id), do: filter(Stop, trip_id == ^trip_id)
 
   defp trip_query(trip_id), do: Queries.trip(trip_id)
 

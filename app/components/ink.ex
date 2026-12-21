@@ -31,14 +31,14 @@ defmodule Offgrid.Components.Ink do
 
   prop :drawing, :boolean
   prop :panel_open, :boolean
-  prop :sketches, [Sketch], from_query: &sketches_query/1
-  prop :trip, Trip, from_query: &trip_query/1
+  derived :sketches, [Sketch], fn trip_id -> sketches_query(trip_id) end
+  derived :trip, Trip, fn trip_id -> trip_query(trip_id) end
   prop :trip_id, :string
   prop :user_id, :string
 
-  def init(_props, component, _server) do
-    put_state(component, box: nil, ink_color: hd(@ink_colors), stroke: [])
-  end
+  state :box, :map, default: nil
+  state :ink_color, :string, default: hd(@ink_colors)
+  state :stroke, :list, default: []
 
   def template do
     ~HOLO"""
@@ -184,7 +184,7 @@ defmodule Offgrid.Components.Ink do
   defp finish(component, []), do: component
 
   # No readable trip, as for a stranger, so the stroke is dropped the way a tap is.
-  defp finish(%{props: %{trip: nil}} = component, _points) do
+  defp finish(%{derived: %{trip: nil}} = component, _points) do
     put_state(component, :stroke, [])
   end
 
@@ -192,7 +192,7 @@ defmodule Offgrid.Components.Ink do
     %{
       author_id: component.props.user_id,
       color: component.state.ink_color,
-      path: sketch_path(points, component.props.trip),
+      path: sketch_path(points, component.derived.trip),
       trip_id: component.props.trip_id
     }
     |> Sketch.new()
@@ -244,8 +244,8 @@ defmodule Offgrid.Components.Ink do
 
   defp sketches_query(trip_id) do
     Sketch
-    |> filter(trip_id: trip_id)
-    |> order_by([:created_at, :id])
+    |> filter(trip_id == ^trip_id)
+    |> sort([created_at, id])
   end
 
   # The points are held newest first, because a stroke grows by prepending.

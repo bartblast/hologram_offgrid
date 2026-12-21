@@ -15,13 +15,10 @@ defmodule Offgrid.Components.BasemapPicker do
   alias Offgrid.Entities.Basemap
   alias Offgrid.Utils.CSS
 
-  prop :basemaps, [Basemap], from_query: &basemaps_query/0
+  derived :basemaps, [Basemap], &basemaps_query/0
   prop :on_pick, :atom, required: true
   prop :selected_id, :string, default: nil
   prop :target, :string, required: true
-
-  # Mounts inside `TripBasemapPicker` in a page that is already loaded, so it needs init/2.
-  def init(_props, component), do: component
 
   def template do
     ~HOLO"""
@@ -40,5 +37,5 @@ defmodule Offgrid.Components.BasemapPicker do
     """
   end
 
-  defp basemaps_query, do: order_by(Basemap, :name)
+  defp basemaps_query, do: sort(Basemap, name)
 end

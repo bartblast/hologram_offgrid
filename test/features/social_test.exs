@@ -4,8 +4,6 @@ defmodule Offgrid.Features.SocialTest do
   alias Wallaby.Element
 
   setup do
-    reset_data()
-
     trip = create_trip()
 
     create_stop(trip, date: ~D[2026-03-29], lat: 35.0116, lng: 135.7681, name: "Fushimi Inari")
