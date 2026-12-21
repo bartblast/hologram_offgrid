@@ -73,11 +73,9 @@ defmodule Offgrid.Components.MemberList do
     component
   end
 
-  # A grant whose user is not in the browser yet is left out, since each row shows a name.
   defp members_query(trip_id) do
     trip_id
     |> Queries.members()
-    |> filter(user.id != nil)
     |> include(user)
   end
 
@@ -88,7 +86,8 @@ defmodule Offgrid.Components.MemberList do
   # One row per person, in join order, with the strongest role they hold: organizer, which
   # extends member - this only works because Offgrid's roles form a chain. You and anyone
   # present right now carry your colour, and everyone else the hollow dot. Only somebody else's
-  # row can be removed, and only by someone who may revoke roles.
+  # row can be removed, and only by someone who may revoke roles. A person whose account is not in
+  # the browser yet gets no row, since each one shows a name, but still counts for the colours.
   defp rows(grants, present, user_id, trip) do
     may_remove = may_revoke?(user_id, trip)
 
@@ -97,7 +96,7 @@ defmodule Offgrid.Components.MemberList do
         Map.update(acc, grant.user_id, grant, &stronger(&1, grant))
       end)
 
-    for %{user_id: id} <- Enum.uniq_by(grants, & &1.user_id) do
+    for %{user: user, user_id: id} <- Enum.uniq_by(grants, & &1.user_id), user != nil do
       here = id == user_id or Enum.any?(present, &(&1.id == id))
 
       color =
