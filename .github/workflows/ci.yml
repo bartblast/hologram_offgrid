@@ -32,6 +32,7 @@ jobs:
 
       # Step: Setup Elixir + Erlang/OTP image as the base.
       - name: Set up Elixir
+        id: setup-beam
         uses: erlef/setup-beam@v1
         with:
           hexpm-mirrors: |
@@ -122,17 +123,23 @@ jobs:
 
       # Step: Restore Dialyzer PLT cache.
       # Cache key is based on Erlang/Elixir version and the mix.lock hash.
+      # The versions are the installed ones, since Dialyxir puts them in the PLT file names
+      # and the .tool-versions hash also changes with the Node.js version.
+      # When mix.lock changed, the newest PLTs for the same versions are restored instead,
+      # and the next step updates them, which is faster than a build from scratch.
       - name: Restore Dialyzer PLT cache
         id: restore-dialyzer-plt-cache
         uses: actions/cache/restore@v6
         with:
           key: |
-            dialyzer-plt-${{ runner.os }}-${{ hashFiles('.tool-versions') }}-${{ hashFiles('mix.lock') }}
+            dialyzer-plt-${{ runner.os }}-${{ steps.setup-beam.outputs.elixir-version }}-${{ steps.setup-beam.outputs.otp-version }}-${{ hashFiles('mix.lock') }}
           path: |
             priv/plts
+          restore-keys: |
+            dialyzer-plt-${{ runner.os }}-${{ steps.setup-beam.outputs.elixir-version }}-${{ steps.setup-beam.outputs.otp-version }}-
 
-      # Step: Create Dialyzer PLTs if no cache was found.
-      - name: Create Dialyzer PLTs
+      # Step: Create or update Dialyzer PLTs if no cache with the exact key was found.
+      - name: Create or update Dialyzer PLTs
         if: ${{ steps.restore-dialyzer-plt-cache.outputs.cache-hit != 'true' }}
         run: mix dialyzer --plt
 
@@ -144,8 +151,7 @@ jobs:
         uses: actions/cache/save@v6
         if: ${{ steps.restore-dialyzer-plt-cache.outputs.cache-hit != 'true' }}
         with:
-          key: |
-            dialyzer-plt-${{ runner.os }}-${{ hashFiles('.tool-versions') }}-${{ hashFiles('mix.lock') }}
+          key: ${{ steps.restore-dialyzer-plt-cache.outputs.cache-primary-key }}
           path: |
             priv/plts
 
