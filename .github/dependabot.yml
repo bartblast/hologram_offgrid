@@ -1,0 +1,36 @@
+version: 2
+
+multi-ecosystem-groups:
+  dependencies:
+    schedule:
+      interval: "weekly"
+    labels:
+      - "dependencies"
+
+updates:
+  - package-ecosystem: "mix"
+    directory: "/"
+    multi-ecosystem-group: "dependencies"
+    patterns:
+      - "*"
+    ignore:
+      # Pinned to a git ref in mix.exs.
+      - dependency-name: "hologram"
+
+  - package-ecosystem: "npm"
+    directory: "/assets"
+    multi-ecosystem-group: "dependencies"
+    patterns:
+      - "*"
+    ignore:
+      # Both packages have to stay on the same major version.
+      - dependency-name: "@eslint/js"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    multi-ecosystem-group: "dependencies"
+    patterns:
+      - "*"
