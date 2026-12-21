@@ -106,11 +106,16 @@ jobs:
         run: mix deps.unlock --check-unused
 
       # Step: Check if there are any Elixir dependencies which have been marked as retired.
+      #
+      # Both audits run on master only. An advisory published against a locked dep would
+      # otherwise turn every open branch red, and the fix belongs on master.
       - name: Check retired Elixir deps
+        if: ${{ github.ref == 'refs/heads/master' }}
         run: mix hex.audit
 
       # Step: Check if there are any security vulnerabilities in the Elixir dependencies.
       - name: Check security vulnerabilities in Elixir deps
+        if: ${{ github.ref == 'refs/heads/master' }}
         run: mix deps.audit
 
       # Step: Check that the Elixir code has already been formatted.
