@@ -41,12 +41,12 @@ defmodule Offgrid.MixProject do
   # Type `mix help deps` for examples and options.
   defp deps do
     [
-      {:phoenix, "~> 1.7.20"},
+      {:phoenix, "~> 1.8.19"},
       # Phoenix renders its HTML error pages through Phoenix.HTML's engine.
       {:phoenix_html, "~> 4.1"},
       {:jason, "~> 1.2"},
       {:bandit, "~> 1.5"},
-      {:bcrypt_elixir, "~> 3.0"},
+      {:bcrypt_elixir, "~> 4.0"},
       {:wallaby, "~> 0.30", only: :test},
       {:hologram, github: "bartblast/hologram", ref: "dcd4885cef91d5f98e715abd868376a68148a62f"},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
