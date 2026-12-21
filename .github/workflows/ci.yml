@@ -1,14 +1,21 @@
 name: CI
 
-# Define workflow that runs when changes are pushed to any branch
-# or pushed to a PR branch.
+# Runs on pushes to master, on PRs that aren't drafts, and when started by hand with
+# `gh workflow run CI --ref <branch>`. A trigger can't filter on draft state, so a push to a
+# draft PR creates a run whose jobs are all skipped.
 on:
-  push:
-    branches:
-      - "**"
   pull_request:
     branches:
       - "**"
+    types:
+      - opened
+      - ready_for_review
+      - reopened
+      - synchronize
+  push:
+    branches:
+      - master
+  workflow_dispatch:
 
 # Sets the ENV `MIX_ENV` to `test` for running tests
 env:
@@ -16,6 +23,18 @@ env:
 
 permissions:
   contents: read
+
+# - Each push to a long-lived branch gets a group of its own, so every commit there keeps its
+#   result. By default a shared group cancels a pending run when a newer one queues, even with
+#   cancel-in-progress off.
+# - A new push to a ready PR cancels the run still going for its previous push.
+# - A PR's draft runs get a group apart from its ready runs. GitHub doesn't guarantee the order
+#   of events, so a draft run handled after the PR was marked ready would otherwise cancel the
+#   real run and leave the PR with only skipped jobs.
+# - A new run started by hand on a branch cancels the previous one started there.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.draft && 'draft-' || '' }}${{ (github.event_name == 'push' && github.run_id) || github.event.pull_request.number || github.ref_name }}
+  cancel-in-progress: true
 
 # - Every job and test step has a time limit, so a hung job ends instead of running until
 #   GitHub's 6 hour default, holding a runner and hiding its log.
@@ -31,6 +50,7 @@ permissions:
 jobs:
   static_checks:
     runs-on: ubuntu-latest
+    if: ${{ !github.event.pull_request.draft }}
     timeout-minutes: 20
     name: Static Checks
     steps:
@@ -198,6 +218,7 @@ jobs:
 
   unit_tests:
     runs-on: ubuntu-latest
+    if: ${{ !github.event.pull_request.draft }}
     timeout-minutes: 20
     name: Unit Tests
     steps:
@@ -261,6 +282,7 @@ jobs:
 
   feature_tests:
     runs-on: ubuntu-latest
+    if: ${{ !github.event.pull_request.draft }}
     timeout-minutes: 20
     name: Feature Tests
     steps:
