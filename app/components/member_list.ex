@@ -73,9 +73,11 @@ defmodule Offgrid.Components.MemberList do
     component
   end
 
+  # A grant whose user is not in the browser yet is left out, since each row shows a name.
   defp members_query(trip_id) do
     trip_id
     |> Queries.members()
+    |> filter(user.id != nil)
     |> include(user)
   end
 

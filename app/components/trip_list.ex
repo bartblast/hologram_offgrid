@@ -42,8 +42,10 @@ defmodule Offgrid.Components.TripList do
     """
   end
 
+  # A trip whose basemap is not in the browser yet is left out, since each row draws its map.
   defp trips_query do
     Trip
+    |> filter(basemap.id != nil)
     |> include(basemap)
     |> sort(created_at: :desc)
   end
