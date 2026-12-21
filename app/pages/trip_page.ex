@@ -494,7 +494,8 @@ defmodule Offgrid.Pages.TripPage do
     |> TripChannel.tell(:ping, trip_id: component.state.trip_id, x: x, y: y)
   end
 
-  # No readable trip, nowhere to put a stop, so the click only disarms +.
+  # No readable trip, or no basemap in the browser yet, so there is nowhere to put a stop and
+  # the click only disarms +.
   defp place(component, _place, nil), do: put_state(component, :mode, :idle)
 
   # The hundredths are offsets in a box a hundred wide, so the projection needs no other size.

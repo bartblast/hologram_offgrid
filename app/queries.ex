@@ -47,11 +47,15 @@ defmodule Offgrid.Queries do
 
   @doc """
   Returns the query for the given trip together with its basemap.
+
+  The browser's first sync brings one entity type at a time, so a render can find the trip
+  before its basemap. The filter on the basemap's id leaves the trip out until both are there,
+  so whoever reads it never meets a trip with a nil basemap.
   """
   @spec trip_with_basemap(String.t()) :: Query.t()
   def trip_with_basemap(trip_id) do
     Trip
-    |> filter(id == ^trip_id)
+    |> filter(id == ^trip_id and basemap.id != nil)
     |> include(basemap)
     |> one()
   end

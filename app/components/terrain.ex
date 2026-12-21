@@ -75,7 +75,8 @@ defmodule Offgrid.Components.Terrain do
     """
   end
 
-  # The backdrop when no trip is named, or the named one is not this person's to read.
+  # The backdrop when no trip is named, the named one is not this person's to read, or its
+  # basemap is not in the browser yet.
   defp slug(nil), do: "japan"
 
   defp slug(trip), do: trip.basemap.slug

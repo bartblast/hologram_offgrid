@@ -202,11 +202,12 @@ defmodule Offgrid.Components.StopEditor do
     |> Enum.any?(&(&1.id != user_id))
   end
 
+  # A comment whose author is not in the browser yet is left out, since each one shows a name.
   # Ids are time-ordered too, so they break a tie between comments left in the same
   # millisecond.
   defp comments_query(stop_id) do
     Comment
-    |> filter(stop_id == ^stop_id)
+    |> filter(stop_id == ^stop_id and author.id != nil)
     |> include(author)
     |> sort([created_at, id])
   end

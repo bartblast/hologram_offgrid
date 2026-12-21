@@ -2,6 +2,9 @@ defmodule Offgrid.Features.MembersTest do
   use Offgrid.FeatureCase, async: false
 
   alias Hologram.Auth
+  alias Offgrid.Pages.LogInPage
+  alias Offgrid.Pages.TripPage
+  alias Offgrid.Pages.TripsPage
 
   setup do
     [trip: create_trip()]
@@ -37,6 +40,33 @@ defmodule Offgrid.Features.MembersTest do
     |> assert_has(css(".mrow", count: 1))
     |> assert_text(css(".members"), "Iris Kalm")
     |> refute_has(css(".mrow .remove"))
+  end
+
+  feature "lists a person once their account arrives", %{session: session, trip: trip} do
+    anna = create_user("Anna Kim", "anna@offgrid.test")
+    nora = create_user("Nora Vale", "nora@offgrid.test")
+
+    :ok = Auth.grant_role(anna, :member, trip)
+    :ok = Auth.grant_role(nora, :member, trip)
+
+    session
+    |> visit(LogInPage)
+    # Held before logging in, which opens a new stream. From here on everything is a click,
+    # because a visit loads a new document and drops the hold.
+    |> hold_sync_frames()
+    |> fill_in(css("#log_in_email"), with: "nora@offgrid.test")
+    |> fill_in(css("#log_in_password"), with: password())
+    |> click(button("Log in"))
+    |> assert_page(TripsPage)
+    |> click(css(".triprow"))
+    |> assert_page(TripPage, id: trip.id)
+    |> click(css(".facepile"))
+    # Both grants are here, but Nora's is the only account that came with the log-in.
+    |> assert_text(css(".members"), "Nora Vale")
+    |> assert_has(css(".mrow", count: 1))
+    |> release_sync_frames()
+    |> assert_text(css(".members"), "Anna Kim")
+    |> assert_has(css(".mrow", count: 2))
   end
 
   feature "names an address nobody uses", %{session: session, trip: trip} do
