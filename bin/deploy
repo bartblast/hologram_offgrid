@@ -1,5 +1,5 @@
 #!/bin/bash
-# Deploys the demo, also when it's suspended.
+# Deploys the demo.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

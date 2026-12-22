@@ -19,7 +19,7 @@ if [[ "$plan" != *"1 unattached volumes to be assigned"* ]]; then
 
 Error: nothing was changed, because fly didn't say it would reuse the demo's volume.
 See its output above, and check the volume with: fly volumes list
-If the demo was suspended only just now, try again in a minute.
+If the demo was suspended only just now, try again in a few minutes.
 EOF
 
   exit 1
