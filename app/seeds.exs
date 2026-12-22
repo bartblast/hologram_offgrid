@@ -4,6 +4,9 @@
 #
 # The reset wipes the database, rebuilds it and runs this file, past the access rules, so every
 # row here is created fresh.
+#
+# The deployed demo has no Mix, so rel/fly/seed.sh runs this file there, once, on the empty
+# database.
 
 alias Hologram.Auth
 alias Hologram.DB
