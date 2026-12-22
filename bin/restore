@@ -1,9 +1,32 @@
 #!/bin/bash
 # Brings the demo back after bin/suspend, with the data it had. Fly.io silently creates an empty
-# volume when it can't reuse the demo's, so the script checks that it will before changing anything.
+# volume when it can't reuse the demo's, so the script checks that it will before changing anything,
+# and checks afterwards that it did.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+
+# The app's only machine always has a volume attached, so while there's one volume, it's the demo's.
+# With more than one, Fly.io could pick an empty one.
+check_volume_count() {
+  local volumes volume_count
+
+  volumes=$(fly volumes list --json)
+  volume_count=$(grep -c '"id": "vol_' <<< "$volumes" || true)
+
+  if [ "$volume_count" -ne 1 ]; then
+    cat >&2 <<EOF
+
+Error: $1
+The app should have one volume, the one with the demo's data, but it has $volume_count.
+To see them, run: fly volumes list
+EOF
+
+    exit 1
+  fi
+}
+
+check_volume_count "nothing was changed, because the demo could start with an empty database."
 
 # With no terminal and no --yes, fly prints its plan and fails instead of carrying it out. It only
 # succeeds when there's nothing to change.
@@ -25,17 +48,7 @@ EOF
   exit 1
 fi
 
-# With more than one volume, Fly.io could pick an empty one.
-volumes=$(fly volumes list --json)
-volume_count=$(grep -c '"id": "vol_' <<< "$volumes" || true)
-
-if [ "$volume_count" -ne 1 ]; then
-  cat >&2 <<EOF
-Error: nothing was changed, because the app has $volume_count volumes instead of one.
-Keep only the one with the demo's data. To see them, run: fly volumes list
-EOF
-
-  exit 1
-fi
-
 fly scale count 1 --yes
+
+# The volume could have become unavailable after fly made its plan.
+check_volume_count "the demo may be running with an empty database. Its data is still on the older volume."
