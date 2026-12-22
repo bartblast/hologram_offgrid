@@ -32,7 +32,7 @@ postgres_pid=
 
 # The app goes first, so that its last writes still find the database. The signal is sent again
 # until the app is gone, because a BEAM that has only just started loses it. An app that hangs is
-# killed while Fly.io still leaves PostgreSQL time to stop cleanly, see kill_timeout in fly.toml.
+# killed after 90 s, which leaves PostgreSQL 30 s of the kill_timeout in fly.toml to stop cleanly.
 shut_down() {
   trap '' TERM INT
 
@@ -44,7 +44,7 @@ shut_down() {
   fi
 
   if [ -n "$app_pid" ]; then
-    local deadline=$((SECONDS + 20))
+    local deadline=$((SECONDS + 90))
 
     while kill -TERM "$app_pid" 2>/dev/null; do
       if [ "$SECONDS" -ge "$deadline" ]; then

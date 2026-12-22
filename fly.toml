@@ -5,9 +5,11 @@
 app = "hologram-offgrid"
 primary_region = "iad"
 
-# The script in rel/fly/start.sh stops the app, then PostgreSQL.
+# The script in rel/fly/start.sh stops the app, then PostgreSQL. That takes about a second at full
+# speed, but far longer once the machine has used up its CPU burst and runs at a fraction of a core.
+# The script gives the app 90 of these seconds, so raise its deadline together with this.
 kill_signal = "SIGTERM"
-kill_timeout = 30
+kill_timeout = 120
 
 swap_size_mb = 512
 
@@ -39,8 +41,9 @@ type = "connections"
 soft_limit = 500
 hard_limit = 1000
 
+# A machine out of CPU burst can take about two minutes to boot.
 [[http_service.checks]]
-grace_period = "60s"
+grace_period = "180s"
 interval = "30s"
 method = "GET"
 path = "/robots.txt"
