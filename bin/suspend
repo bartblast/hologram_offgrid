@@ -1,0 +1,8 @@
+#!/bin/bash
+# Takes the demo offline, so its machine costs nothing. This destroys the machine, but its data stays
+# on the volume, and bin/restore brings the demo back with it.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+fly scale count 0 --yes

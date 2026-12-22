@@ -1,0 +1,8 @@
+#!/bin/bash
+# Deploys the demo.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+# One machine only, since each would have a database of its own.
+fly deploy --ha=false

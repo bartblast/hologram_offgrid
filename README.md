@@ -103,7 +103,7 @@ Then create the app and its volume, in the same region as in `fly.toml`, and dep
 fly apps create <app>
 fly volumes create offgrid_data --size 1 --region <region>
 fly secrets set SECRET_KEY_BASE="$(openssl rand -base64 48)"
-fly deploy
+bin/deploy
 ```
 
 Once the app is up, seed its empty database. Do this once:
@@ -116,6 +116,29 @@ For a domain of your own, run `fly certs add <domain>` and create the DNS record
 
 Keep the app on one machine. The database is on that machine's volume, so a second machine would
 have a separate database.
+
+### Suspending the demo
+
+To take the demo offline, so its machine costs nothing, and to bring it back later:
+
+```bash
+bin/suspend
+bin/restore
+```
+
+`bin/suspend` destroys the machine and keeps the volume, which still costs money. The database is
+on that volume, so don't delete it. `bin/restore` starts a new machine with it, and the accounts and
+trips are the same as before. The demo can take a couple of minutes to answer after that.
+
+Don't create a second volume, even when fly suggests it, since Fly.io could then start the demo
+with the empty one.
+
+`bin/restore` stops with an error when it can't find the volume, instead of starting with an empty
+database. If you suspended the demo only just now, wait a few minutes and try again.
+
+To deploy to a suspended demo, run `bin/restore` first, since `bin/deploy` doesn't check the volume.
+The one exception is when `bin/restore` fails because Fly.io no longer has the app's image. Then use
+`bin/deploy` to bring the demo back.
 
 ### Resetting the demo
 
