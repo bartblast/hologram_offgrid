@@ -10,6 +10,10 @@ the network off and syncs when it comes back.
 
 ![Two browser windows on the same trip. Each lists six stops by day down the left, with pins and a route on the map, two people's ink, and the other person's pointer. On the right a stop is open with a remark on it; on the left that stop's row carries a mark showing who has it open.](.github/trip.png)
 
+There's a live demo at [offgrid.hologram.page](https://offgrid.hologram.page). Open the same trip
+in two browsers, with a different [seeded account](#running-it) in each, and edit it in one while
+you watch the other.
+
 It runs inside a Phoenix endpoint, and every page, component and layout in it is Hologram's.
 
 ## Status
@@ -80,6 +84,64 @@ mix f       # formats the Elixir, CSS, JavaScript, JSON and YAML
 
 With [lefthook](https://github.com/evilmartians/lefthook) installed, `lefthook install` adds a
 pre-commit hook that checks the formatting.
+
+## Deploying a copy
+
+The [live demo](https://offgrid.hologram.page) runs on [Fly.io](https://fly.io), and the same
+files deploy a copy of your own. You need a Fly.io account and
+[flyctl](https://fly.io/docs/flyctl/install/), logged in.
+
+First change three values in `fly.toml`:
+
+- `app` is the name of your app, unique across Fly.io
+- `primary_region` is the [region](https://fly.io/docs/reference/regions/) it runs in
+- `PHX_HOST` is the domain people open, `<app>.fly.dev` unless you use your own
+
+Then create the app and its volume, in the same region as in `fly.toml`, and deploy:
+
+```bash
+fly apps create <app>
+fly volumes create offgrid_data --size 1 --region <region>
+fly secrets set SECRET_KEY_BASE="$(openssl rand -base64 48)"
+fly deploy
+```
+
+Once the app is up, seed its empty database. Do this once:
+
+```bash
+fly ssh console -C /etc/offgrid/seed.sh
+```
+
+For a domain of your own, run `fly certs add <domain>` and create the DNS records it prints.
+
+Keep the app on one machine. The database is on that machine's volume, so a second machine would
+have a separate database.
+
+### Resetting the demo
+
+Anyone can sign in with a seeded account and change its trips. To go back to the seeds, delete
+the file that marks the database as set up, restart, and seed again:
+
+```bash
+fly ssh console -C "rm /data/postgres/.ready"
+fly apps restart <app>
+fly ssh console -C /etc/offgrid/seed.sh
+```
+
+The restart wipes the whole database, including accounts and trips people have added since, and
+creates an empty one.
+
+### When the volume fills up
+
+The volume is 1 GB, and Hologram's change log grows with every write. `fly volumes extend` makes
+the volume bigger, for example to 3 GB with `--size 3`. It can't be made smaller again.
+
+### Don't copy this for a real app
+
+PostgreSQL runs in the same container as the app here. That's a shortcut to keep a demo cheap,
+and it's only acceptable because the data can be thrown away. In a real app, give PostgreSQL a
+server of its own, or use a managed one, and point `DATABASE_URL` at it. The comment at the top
+of the `Dockerfile` says what to leave out.
 
 ## License
 
