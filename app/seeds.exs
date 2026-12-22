@@ -4,6 +4,9 @@
 #
 # The reset wipes the database, rebuilds it and runs this file, past the access rules, so every
 # row here is created fresh.
+#
+# The deployed demo has no Mix, so rel/fly/seed.sh runs this file there, once, on the empty
+# database.
 
 alias Hologram.Auth
 alias Hologram.DB
@@ -15,13 +18,19 @@ alias Offgrid.Entities.Trip
 alias Offgrid.Entities.User
 alias Offgrid.Utils.SVG
 
+# Prints straight to the terminal, since a release, which has no Mix, runs this file too.
+say = fn label ->
+  # credo:disable-for-next-line Credo.Check.Refactor.IoPuts
+  IO.puts("+ #{label}")
+end
+
 create = fn entity_type, attrs, label ->
   row =
     attrs
     |> entity_type.new()
     |> DB.create!()
 
-  Mix.shell().info("+ #{label}")
+  say.(label)
 
   row
 end
@@ -244,4 +253,4 @@ arrow =
 
 ink.(people.emilia, "#007aff", arrow)
 
-Mix.shell().info("+ Bart's circles around Kyoto and Takayama, Emilia's arrow to the ryokan")
+say.("Bart's circles around Kyoto and Takayama, Emilia's arrow to the ryokan")

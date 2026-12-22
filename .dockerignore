@@ -1,0 +1,19 @@
+# Everything the image doesn't need stays out of it, so new files have to be added here.
+*
+
+!app
+!config
+!lib
+!mix.exs
+!mix.lock
+!priv
+!rel
+
+# Written by `mix assets.deploy`, which the image build runs itself.
+priv/static/cache_manifest.json
+priv/static/assets/*
+!priv/static/assets/app.css
+
+priv/plts
+.DS_Store
+**/.DS_Store

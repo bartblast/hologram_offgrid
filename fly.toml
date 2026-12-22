@@ -1,0 +1,54 @@
+# The demo at https://offgrid.hologram.page: one machine that runs the app and its database.
+#
+# Never scale it past one machine. Each would have a volume, and so a database, of its own.
+
+app = "hologram-offgrid"
+primary_region = "iad"
+
+# The script in rel/fly/start.sh stops the app, then PostgreSQL. That takes about a second at full
+# speed, but far longer once the machine has used up its CPU burst and runs at a fraction of a core.
+# The script gives the app 90 of these seconds, so raise its deadline together with this.
+kill_signal = "SIGTERM"
+kill_timeout = 120
+
+swap_size_mb = 512
+
+[env]
+DATABASE_URL = "postgres://offgrid:unused@localhost/offgrid_prod"
+PHX_HOST = "offgrid.hologram.page"
+PHX_SERVER = "true"
+POOL_SIZE = "5"
+PORT = "4000"
+SYNC_POOL_SIZE = "2"
+
+[[mounts]]
+source = "offgrid_data"
+destination = "/data"
+
+[http_service]
+internal_port = 4000
+force_https = true
+
+# Always on: a stopped machine would drop every open stream and make the next visitor wait.
+auto_stop_machines = "off"
+auto_start_machines = true
+min_machines_running = 1
+
+# Each open tab holds a connection for its stream, and past the soft limit Fly.io treats the machine
+# as overloaded. By default that limit is 20, with no hard limit.
+[http_service.concurrency]
+type = "connections"
+soft_limit = 500
+hard_limit = 1000
+
+# A machine out of CPU burst can take about two minutes to boot.
+[[http_service.checks]]
+grace_period = "180s"
+interval = "30s"
+method = "GET"
+path = "/robots.txt"
+timeout = "5s"
+
+[[vm]]
+size = "shared-cpu-1x"
+memory = "512mb"
