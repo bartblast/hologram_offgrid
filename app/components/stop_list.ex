@@ -3,7 +3,8 @@ defmodule Offgrid.Components.StopList do
   The itinerary: every stop of the trip, under the day it happens on.
 
   The query runs against the client's own database, so a stop written by an action shows up in
-  the same frame. Order is never stored, it comes from `Offgrid.Queries.itinerary/1`.
+  the same frame. A name or description being typed shows before it's written. Order is never
+  stored, it comes from `Offgrid.Queries.itinerary/1`.
   """
 
   use Hologram.Component
@@ -21,11 +22,12 @@ defmodule Offgrid.Components.StopList do
   prop :open_stop_id, :string, default: nil
   derived :stops, [Stop], fn trip_id -> stops_query(trip_id) end
   prop :trip_id, :string
+  prop :typed, :map, default: nil
   prop :user_id, :string, default: nil
 
   def template do
     ~HOLO"""
-    {%for day <- days(@stops, @editing, @grants, @user_id)}
+    {%for day <- days(@stops, @typed, @editing, @grants, @user_id)}
       <div class="day">{day_label(day)}</div>
 
       {%for row <- day}
@@ -46,12 +48,18 @@ defmodule Offgrid.Components.StopList do
   end
 
   # Consecutive runs of stops sharing a date - the query already ordered them. Each stop comes
-  # with everyone but you who has it open, drawn as a ring in their colour.
-  defp days(stops, editing, grants, user_id) do
+  # as it reads while you type into it, with everyone but you who has it open, drawn as a ring in
+  # their colour.
+  defp days(stops, typed, editing, grants, user_id) do
     stops
     |> Enum.chunk_by(& &1.date)
     |> Enum.map(fn day ->
-      Enum.map(day, &%{people: others_on(editing, &1.id, grants, user_id), stop: &1})
+      for stop <- day do
+        %{
+          people: others_on(editing, stop.id, grants, user_id),
+          stop: Stop.with_typed(stop, typed)
+        }
+      end
     end)
   end
 

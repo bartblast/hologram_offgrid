@@ -4,7 +4,7 @@ defmodule Offgrid.Components.StopLayer do
 
   Positions are computed from each stop's latitude and longitude, so they follow a change of
   basemap and a resized window. A stop with no coordinates yet, or a place off this map, has no
-  pin and is not on the route.
+  pin and is not on the route. A pin's label follows the name as it's typed, before it's saved.
 
   A pin can be dragged. While it is, the pin and the route follow the pointer, and the row is
   written once, when the pointer lifts. The pointer is followed on the document, because a drag
@@ -25,6 +25,7 @@ defmodule Offgrid.Components.StopLayer do
   derived :stops, [Stop], fn trip_id -> stops_query(trip_id) end
   derived :trip, Trip, fn trip_id -> trip_query(trip_id) end
   prop :trip_id, :string
+  prop :typed, :map, default: nil
 
   state :drag, :map, default: nil
 
@@ -41,7 +42,7 @@ defmodule Offgrid.Components.StopLayer do
         $click={action: :open_stop, target: "page", params: %{id: stop.id}}
         $pointer_down={:drag_start, id: stop.id}
       >
-        <i></i><em>{stop.name}</em>
+        <i></i><em>{Stop.with_typed(stop, @typed).name}</em>
       </div>
     {/for}
 

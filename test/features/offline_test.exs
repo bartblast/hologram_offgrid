@@ -26,7 +26,8 @@ defmodule Offgrid.Features.OfflineTest do
     |> click(css(".stop", text: "Ryokan"))
     |> assert_text(css(".ed-title"), "Ryokan")
     |> go_offline()
-    # Each edit is a write to the browser's own database, so each shows before anything travels.
+    # Each edit shows before anything travels. The name shows as it's typed, and clicking a time
+    # leaves the field, which writes it to the browser's own database.
     |> append_to_name(" Hoshi")
     |> assert_text(css(".stop.open .stop-name"), "Ryokan Hoshi")
     |> click(css(".times button", text: "18:00"))
@@ -73,11 +74,14 @@ defmodule Offgrid.Features.OfflineTest do
     |> click(css(".stop", text: "Ryokan"))
     |> append_to_name(" Hoshi")
     |> assert_text(css(".stop.open .stop-name"), "Ryokan Hoshi")
+    # The row shows the text before it's saved. Leaving the field saves it while still offline.
+    |> send_keys([:tab])
 
     tom
     |> click(css(".stop", text: "Ryokan"))
     |> fill_in(css("#stop_description"), with: "Onsen booked")
     |> assert_text(css(".stop.open .stop-summary"), "Onsen booked")
+    |> send_keys([:tab])
 
     go_online(nora)
     go_online(tom)

@@ -2,14 +2,16 @@ defmodule Offgrid.Pages.TripPage do
   @moduledoc """
   The trip planning screen: the map, the itinerary panel over it, and the people on it.
 
-  Everything drawn here is a row in the browser's own database, except three gestures that are
-  not records: the stroke being drawn, the ping, and who is here. The stroke belongs to `Ink`.
-  The ping and who is here live in this page's state and travel as broadcasts on the trip's
-  channel, because several components read them and state only flows down.
+  Everything drawn here is a row in the browser's own database, except the text being typed into
+  a stop, which reaches its row when it's saved, and three gestures that are not records: the
+  stroke being drawn, the ping, and who is here. The stroke belongs to `Ink`. The ping and who is
+  here live in this page's state and travel as broadcasts on the trip's channel, because several
+  components read them and state only flows down.
 
-  The page holds the screen's mode (idle, placing a stop, or drawing) and the ids the panels
-  are open on. The map's parts are components: `MapSurface` takes clicks and the pointer,
-  `StopLayer` draws the pins and the route, and `Ink` handles drawing.
+  The page holds the screen's mode (idle, placing a stop, or drawing), the ids the panels are
+  open on, and the stop name or description being typed, which it also saves. The map's parts
+  are components: `MapSurface` takes clicks and the pointer, `StopLayer` draws the pins and the
+  route, and `Ink` handles drawing.
   """
 
   use Hologram.Page
@@ -80,6 +82,12 @@ defmodule Offgrid.Pages.TripPage do
   state :present, :list
   state :presence_seq, :integer
   state :trip_id, :string
+
+  # What you type into the open stop's name or description, as an `Offgrid.Entities.Stop.typed`,
+  # held until the field loses focus or the panel lets the stop go. Kept on the page because the
+  # panel, the itinerary and the map all show it before it's saved.
+  state :typed, :map
+
   state :tz_offset, :integer
   state :user_id, :string
 
@@ -104,6 +112,7 @@ defmodule Offgrid.Pages.TripPage do
         present: [],
         presence_seq: 0,
         trip_id: params.id,
+        typed: nil,
         tz_offset: 0,
         user_id: server.user_id
       )
@@ -122,7 +131,12 @@ defmodule Offgrid.Pages.TripPage do
 
         <MapSurface cid="map_surface" placing={@mode == :placing} trip_id={@trip_id} />
 
-        <StopLayer cid="stop_layer" open_stop_id={@open_stop_id} trip_id={@trip_id} />
+        <StopLayer
+          cid="stop_layer"
+          open_stop_id={@open_stop_id}
+          trip_id={@trip_id}
+          typed={@typed}
+        />
 
         <Ink
           cid="ink"
@@ -167,6 +181,7 @@ defmodule Offgrid.Pages.TripPage do
             editing={@editing}
             open_stop_id={@open_stop_id}
             trip_id={@trip_id}
+            typed={@typed}
             user_id={@user_id}
           />
         </div>
@@ -219,6 +234,7 @@ defmodule Offgrid.Pages.TripPage do
             editing={@editing}
             stop_id={@open_stop_id}
             trip_id={@trip_id}
+            typed={@typed}
             tz_offset={@tz_offset}
             user_id={@user_id}
           />
@@ -234,9 +250,16 @@ defmodule Offgrid.Pages.TripPage do
     put_state(component, :ping, nil)
   end
 
-  # Nothing renders the panel after this.
+  # Nothing renders the panel after this. Escape leaves the focus in the field, so keys pressed
+  # while the panel slid out are saved here. A stop opened during the slide keeps the panel.
   def action(:clear_stop, _params, component) do
-    put_state(component, :open_stop_id, nil)
+    if component.state.panel_open do
+      component
+    else
+      component
+      |> let_go_of_typed()
+      |> put_state(:open_stop_id, nil)
+    end
   end
 
   def action(:close_details, _params, component) do
@@ -300,8 +323,10 @@ defmodule Offgrid.Pages.TripPage do
     put_state(component, editing: editing, present: present)
   end
 
+  # An empty name gives way to the saved one here, since the text is let go of either way.
   def action(:field_blurred, _params, component) do
     component
+    |> let_go_of_typed()
     |> put_state(:focused_field, nil)
     |> announce_editing()
   end
@@ -312,6 +337,20 @@ defmodule Offgrid.Pages.TripPage do
     component
     |> put_state(:focused_field, params.field)
     |> announce_editing()
+  end
+
+  # A keystroke only shows. The message stays until the next save, so it doesn't flicker while
+  # you retype.
+  def action(:field_typed, params, component) do
+    stop_id = component.state.open_stop_id
+
+    put_state(component, :typed, %{
+      error: typed_error(component.state.typed, stop_id, params.field),
+      field: params.field,
+      saved: false,
+      stop_id: stop_id,
+      value: params.event.value
+    })
   end
 
   # The app is not told when a browser goes, so everyone keeps saying they are here and silence
@@ -399,6 +438,11 @@ defmodule Offgrid.Pages.TripPage do
     join(component)
   end
 
+  # A pause in the typing.
+  def action(:save_field, _params, component) do
+    save_typed(component)
+  end
+
   # Somebody else's ping. The sender's own is shown by `ping/2`, without waiting for this.
   def action(:show_ping, params, component) do
     component
@@ -463,6 +507,7 @@ defmodule Offgrid.Pages.TripPage do
   # draw on its way out. The others are told at once.
   defp close_panel(component) do
     component
+    |> let_go_of_typed()
     |> put_state(focused_field: nil, panel_open: false)
     |> announce_editing()
     |> put_action(name: :clear_stop, delay: @panel_slide_ms)
@@ -475,8 +520,17 @@ defmodule Offgrid.Pages.TripPage do
     |> put_command(:join, trip_id: component.state.trip_id)
   end
 
+  # Saves what is left of the typing, then lets every place that shows it read the row again. A
+  # save still waiting for a pause then finds nothing to do.
+  defp let_go_of_typed(component) do
+    component
+    |> save_typed()
+    |> put_state(:typed, nil)
+  end
+
   defp open_panel(component, stop_id) do
     component
+    |> let_go_of_typed()
     |> put_state(focused_field: nil, open_stop_id: stop_id, panel_open: true)
     |> announce_editing()
   end
@@ -533,10 +587,35 @@ defmodule Offgrid.Pages.TripPage do
     put_state(component, :presence_seq, component.state.presence_seq + 1)
   end
 
+  # Writes only what was typed since the last save, so leaving the field after one writes
+  # nothing, and doesn't undo what somebody else wrote since. A stop whose deletion has reached
+  # this browser has no row here, so the update finds nothing and sends nothing. A refused name
+  # says what it needs. Anything else the person can't fix by typing.
+  defp save_typed(%{state: %{typed: %{saved: false} = typed}} = component) do
+    value = Stop.typed_value(typed.field, typed.value)
+
+    case DB.update(Stop, typed.stop_id, %{typed.field => value}) do
+      {:ok, _stop} ->
+        put_state(component, :typed, %{typed | error: nil, saved: true})
+
+      {:error, %{name: _reasons}} ->
+        put_state(component, [:typed, :error], "Give the stop a name.")
+
+      {:error, _reason} ->
+        put_state(component, [:typed, :error], "This change couldn't be saved.")
+    end
+  end
+
+  defp save_typed(component), do: component
+
   # Arming the mode that is already on disarms it.
   defp toggle(mode, mode), do: :idle
 
   defp toggle(_mode, armed), do: armed
+
+  defp typed_error(%{error: error, field: field, stop_id: stop_id}, stop_id, field), do: error
+
+  defp typed_error(_typed, _stop_id, _field), do: nil
 
   # Every message from somebody queues a check carrying its number, which lets them go unless
   # they have said something newer by then.

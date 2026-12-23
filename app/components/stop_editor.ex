@@ -5,6 +5,9 @@ defmodule Offgrid.Components.StopEditor do
   button. An empty name is not saved: the field says so, and leaving it brings the saved name
   back. An empty description removes it.
 
+  `Offgrid.Pages.TripPage` holds and saves the text being typed, because the itinerary and the
+  map show it too. The inputs here only draw it, as the `typed` prop.
+
   Another browser can delete the stop while the panel is open, so the content sits behind
   `{%if @stop}`. The box itself shows for `@stop || @away`, so a stop deleted from this panel
   still slides out after its row is gone.
@@ -33,6 +36,7 @@ defmodule Offgrid.Components.StopEditor do
   derived :stop, Stop, fn stop_id -> stop_query(stop_id) end
   prop :stop_id, :string
   prop :trip_id, :string
+  prop :typed, :map, default: nil
   prop :tz_offset, :integer, default: 0
   prop :user_id, :string
 
@@ -41,12 +45,6 @@ defmodule Offgrid.Components.StopEditor do
   state :draft, :string, default: ""
   state :draft_stop_id, :string, default: nil
 
-  # What you type into the name or description, as %{error:, field:, saved:, stop_id:, value:},
-  # held until the field loses focus. The input shows it rather than the saved row, since a
-  # render between two saves would otherwise put the saved text back under your cursor. It names
-  # its stop for the same reason the draft does.
-  state :typed, :map, default: nil
-
   def template do
     ~HOLO"""
     {%if @stop || @away}
@@ -54,7 +52,7 @@ defmodule Offgrid.Components.StopEditor do
       {%if @stop}
       <div class="ed-head">
         <div>
-          <div class="ed-title">{@stop.name}</div>
+          <div class="ed-title">{Stop.with_typed(@stop, @typed).name}</div>
           <div class="ed-sub">{DateFormat.day_label(@stop.date)}</div>
         </div>
 
@@ -78,12 +76,10 @@ defmodule Offgrid.Components.StopEditor do
           value={shown_value(@typed, @stop, field)}
           aria-invalid={if error_for(@typed, @stop_id, field) do "true" end}
           aria-describedby={if error_for(@typed, @stop_id, field) do "stop_#{field}_error" end}
-          $change={:type_field, field: field}
-          $change.debounce(400)="save_field"
+          $change={action: :field_typed, target: "page", params: %{field: field}}
+          $change.debounce(400)={action: :save_field, target: "page"}
           $focus={action: :field_focused, target: "page", params: %{field: field}}
           $blur={action: :field_blurred, target: "page"}
-          $blur="leave_field"
-          $key_down.escape="leave_field"
         />
         {%if error_for(@typed, @stop_id, field)}
           <p class="err" id={"stop_#{field}_error"} role="alert">{error_for(@typed, @stop_id, field)}</p>
@@ -159,39 +155,11 @@ defmodule Offgrid.Components.StopEditor do
     put_state(component, draft: params.event.value, draft_stop_id: component.props.stop_id)
   end
 
-  # Leaving the field saves what is left and lets the input show the row again, so an empty name
-  # gives way to the saved one. Escape closes the panel without taking focus out of the field,
-  # so it leaves the field too. The save still waiting for a pause then finds nothing to do.
-  def action(:leave_field, _params, component) do
-    component
-    |> save_typed()
-    |> put_state(:typed, nil)
-  end
-
-  # A pause in the typing.
-  def action(:save_field, _params, component) do
-    save_typed(component)
-  end
-
   # Clearing the time is as valid as setting one - an untimed stop sinks to the end of its day.
   def action(:set_time, params, component) do
     DB.update!(Stop, component.props.stop_id, %{time: params.time})
 
     component
-  end
-
-  # A keystroke only shows. The message stays until the next save, so it doesn't flicker while
-  # you retype.
-  def action(:type_field, params, component) do
-    stop_id = component.props.stop_id
-
-    put_state(component, :typed, %{
-      error: error_for(component.state.typed, stop_id, params.field),
-      field: params.field,
-      saved: false,
-      stop_id: stop_id,
-      value: params.event.value
-    })
   end
 
   # The input takes a quieter border while somebody else is in it - the tag beside the label
@@ -249,37 +217,6 @@ defmodule Offgrid.Components.StopEditor do
     end
   end
 
-  # A refused name says what it needs. Anything else the person can't fix by typing.
-  defp save(component, stop_id, field, value) do
-    case DB.update(Stop, stop_id, %{field => value}) do
-      {:ok, _stop} ->
-        put_state(component, :typed, %{component.state.typed | error: nil, saved: true})
-
-      {:error, %{name: _reasons}} ->
-        put_state(component, [:typed, :error], "Give the stop a name.")
-
-      {:error, _reason} ->
-        put_state(component, [:typed, :error], "This change couldn't be saved.")
-    end
-  end
-
-  # Writes only what was typed since the last save, so leaving the field after one writes
-  # nothing, and doesn't undo what somebody else wrote since. A stop deleted elsewhere while you
-  # typed has nothing to save into.
-  defp save_typed(component) do
-    save_typed(component, component.state.typed, component.derived.stop)
-  end
-
-  defp save_typed(
-         component,
-         %{field: field, saved: false, stop_id: stop_id, value: value},
-         %{id: stop_id}
-       ) do
-    save(component, stop_id, field, stored_value(field, value))
-  end
-
-  defp save_typed(component, _typed, _stop), do: component
-
   # Time.compare/2 rather than ==: a time read from the database carries microseconds
   # (~T[09:00:00.000000]) and one built here does not, so the structs differ for one moment.
   defp same_time?(nil, nil), do: true
@@ -290,6 +227,8 @@ defmodule Offgrid.Components.StopEditor do
 
   defp same_time?(time, selected), do: Time.compare(time, selected) == :eq
 
+  # The text as typed rather than the saved row, since a render between two saves would otherwise
+  # put the saved text back under your cursor.
   defp shown_value(%{field: field, stop_id: stop_id, value: value}, %{id: stop_id}, field),
     do: value
 
@@ -300,12 +239,6 @@ defmodule Offgrid.Components.StopEditor do
     |> filter(id == ^stop_id)
     |> one()
   end
-
-  # An emptied description is a stop without one. An empty name stays empty, so the write is
-  # refused and the field says why.
-  defp stored_value(:description, ""), do: nil
-
-  defp stored_value(_field, value), do: value
 
   defp times, do: @times
 end

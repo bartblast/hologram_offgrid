@@ -30,8 +30,9 @@ defmodule Offgrid.Features.StopCrudTest do
     |> assert_text(css(".ed-sub"), "Sat 28 Mar")
     |> assert_has(css(".pin.mine", count: 1))
     |> refute_has(css(".addb.on"))
-    |> fill_in(css("#stop_name"), with: "Tsukiji breakfast")
-    # The title reads the same row the list does, so renaming shows up in both at once.
+    |> erase(css("#stop_name"))
+    |> send_keys(css("#stop_name"), ["Tsukiji breakfast"])
+    # The title and the list both show the name as it's typed, before it's saved.
     |> assert_text(css(".ed-title"), "Tsukiji breakfast")
     |> assert_text(css(".stop.open"), "Tsukiji breakfast")
     # Picking a day moves the stop in the itinerary. A second day heading appearing is the
@@ -58,8 +59,9 @@ defmodule Offgrid.Features.StopCrudTest do
     |> click(css(".stop", text: "Haneda arrival"))
     |> assert_text(css(".stop.open .stop-summary"), "09:00")
     |> fill_in(css("#stop_description"), with: "Train to Shinagawa")
-    # The row reads the same row the editor writes, so the summary follows the typing.
+    # The summary follows the typing. Leaving the field is what saves it.
     |> assert_text(css(".stop.open .stop-summary"), "09:00 · Train to Shinagawa")
+    |> send_keys([:tab])
     |> await_pending_writes(0)
     # Read back from the server, so the description was a row and not only a screen.
     |> visit(TripPage, id: trip.id)
@@ -81,8 +83,8 @@ defmodule Offgrid.Features.StopCrudTest do
     |> sign_in(trip)
     |> click(css(".stop", text: "Haneda arrival"))
     |> erase(css("#stop_name"))
-    # A stop needs a name, so the empty one isn't saved: the field says why, and the title still
-    # reads the last name that was.
+    # A stop needs a name, so the empty one isn't saved: the field says why, and the title reads
+    # the saved name.
     |> assert_text(css("#stop_name_error"), "Give the stop a name.")
     |> assert_has(css("#stop_name[aria-invalid=true][aria-describedby=stop_name_error]"))
     |> assert_text(css(".ed-title"), "Haneda arrival")
@@ -92,6 +94,8 @@ defmodule Offgrid.Features.StopCrudTest do
     |> refute_has(css("#stop_name[aria-invalid]"))
     |> erase(css("#stop_description"))
     |> refute_has(css(".stop.open .stop-summary", text: "Train to Shinagawa"))
+    # Leaving the field saves it, so the write is there to wait for.
+    |> send_keys([:tab])
     |> await_pending_writes(0)
 
     # Read back from the server: the description is gone rather than an empty string.

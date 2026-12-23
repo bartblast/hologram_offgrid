@@ -2,7 +2,7 @@ defmodule Offgrid.Entities.StopTest do
   # Each test sees only its own rows, rolled back when it ends.
   use Hologram.Test.DatabaseCase, async: true
 
-  import Offgrid.Entities.Stop, only: [new: 1]
+  import Offgrid.Entities.Stop, only: [new: 1, typed_value: 2, with_typed: 2]
   import Offgrid.FeatureHelpers, only: [create_trip: 1, create_user: 2, unique: 1]
 
   alias Hologram.Auth
@@ -126,5 +126,66 @@ defmodule Offgrid.Entities.StopTest do
 
       assert stop.time == ~T[11:00:00]
     end
+  end
+
+  describe "typed_value/2" do
+    test "stores an emptied description as none" do
+      assert typed_value(:description, "") == nil
+    end
+
+    test "keeps a description as typed" do
+      assert typed_value(:description, "Hot spring") == "Hot spring"
+    end
+
+    test "keeps an empty name, which the write then refuses" do
+      assert typed_value(:name, "") == ""
+    end
+
+    test "keeps a name as typed" do
+      assert typed_value(:name, "Onsen") == "Onsen"
+    end
+  end
+
+  describe "with_typed/2" do
+    setup do
+      [stop: new(date: ~D[2026-03-30], description: "Hot spring", name: "Ryokan")]
+    end
+
+    test "changes nothing when nothing is typed", %{stop: stop} do
+      assert with_typed(stop, nil) == stop
+    end
+
+    test "changes nothing when another stop is typed into", %{stop: stop} do
+      typed = typed(stop, field: :name, stop_id: Entity.generate_id(), value: "Onsen")
+
+      assert with_typed(stop, typed) == stop
+    end
+
+    test "changes nothing once the text is saved", %{stop: stop} do
+      assert with_typed(stop, typed(stop, field: :name, saved: true, value: "Onsen")) == stop
+    end
+
+    test "reads with the typed name", %{stop: stop} do
+      assert with_typed(stop, typed(stop, field: :name, value: "Onsen")) ==
+               %{stop | name: "Onsen"}
+    end
+
+    test "keeps the saved name while the typed one is empty", %{stop: stop} do
+      assert with_typed(stop, typed(stop, field: :name, value: "")) == stop
+    end
+
+    test "reads with the typed description", %{stop: stop} do
+      assert with_typed(stop, typed(stop, field: :description, value: "Two nights")) ==
+               %{stop | description: "Two nights"}
+    end
+
+    test "reads without a description while the typed one is empty", %{stop: stop} do
+      assert with_typed(stop, typed(stop, field: :description, value: "")) ==
+               %{stop | description: nil}
+    end
+  end
+
+  defp typed(stop, attrs) do
+    Map.merge(%{error: nil, saved: false, stop_id: stop.id}, Map.new(attrs))
   end
 end
