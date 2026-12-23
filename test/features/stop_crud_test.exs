@@ -5,6 +5,23 @@ defmodule Offgrid.Features.StopCrudTest do
   alias Offgrid.Entities.Stop
   alias Offgrid.Pages.TripPage
 
+  # Types into the open stop and reads the page back. An event runs its actions and their render
+  # before `dispatchEvent` returns, so a script that types and reads sees the page before the
+  # save that waits for a pause can run.
+  @page_functions """
+  const text = (selector) => document.querySelector(selector)?.textContent ?? null;
+
+  const type = (field, value) => {
+    const input = document.getElementById(`stop_${field}`);
+
+    input.value = value;
+    input.dispatchEvent(new Event("input", {bubbles: true}));
+  };
+
+  const names = () => [text(".stop-name"), text(".pin em"), text(".ed-title")];
+  const pendingWrites = () => Hologram.writes.pendingCount();
+  """
+
   setup do
     [trip: create_trip()]
   end
@@ -102,6 +119,174 @@ defmodule Offgrid.Features.StopCrudTest do
     assert [%Stop{description: nil, name: "Shinagawa"}] = DB.read(Stop)
   end
 
+  feature "shows each keystroke in the row, the pin and the title", %{
+    session: session,
+    trip: trip
+  } do
+    session
+    |> open_haneda(trip)
+    |> assert_script(
+      """
+      return ["S", "Sh", "Shi"].map((value) => {
+        type("name", value);
+        return names();
+      });
+      """,
+      [["S", "S", "S"], ["Sh", "Sh", "Sh"], ["Shi", "Shi", "Shi"]]
+    )
+    |> assert_script(
+      """
+      return ["B", "Bu", "Bus"].map((value) => {
+        type("description", value);
+        return text(".stop-summary");
+      });
+      """,
+      ["09:00 · B", "09:00 · Bu", "09:00 · Bus"]
+    )
+  end
+
+  feature "shows the saved name for an emptied one, and only the time for an emptied description",
+          %{session: session, trip: trip} do
+    session
+    |> open_haneda(trip)
+    # The message comes with the save, so there is none yet.
+    |> assert_script(
+      """
+      type("name", "H");
+      type("name", "");
+      return [...names(), text("#stop_name_error")];
+      """,
+      ["Haneda arrival", "Haneda arrival", "Haneda arrival", nil]
+    )
+    |> assert_script(
+      """
+      type("description", "");
+      return text(".stop-summary");
+      """,
+      "09:00"
+    )
+  end
+
+  feature "saves what was typed when you leave the field", %{session: session, trip: trip} do
+    session
+    |> open_haneda(trip)
+    # Leaving a field takes having been in it.
+    |> click(css("#stop_name"))
+    # The row never goes back to the old name on the way.
+    |> assert_script(
+      """
+      type("name", "Shinagawa");
+      document.getElementById("stop_name").blur();
+      return text(".stop-name");
+      """,
+      "Shinagawa"
+    )
+    |> await_pending_writes(0)
+
+    assert [%Stop{name: "Shinagawa"}] = DB.read(Stop)
+  end
+
+  feature "saves what was typed when Escape closes the panel", %{session: session, trip: trip} do
+    session
+    |> open_haneda(trip)
+    |> click(css("#stop_name"))
+    |> assert_script(
+      """
+      type("name", "Shinagawa");
+
+      document
+        .getElementById("stop_name")
+        .dispatchEvent(new KeyboardEvent("keydown", {bubbles: true, key: "Escape"}));
+
+      return text(".stop-name");
+      """,
+      "Shinagawa"
+    )
+    |> refute_has(css(".editor"))
+    |> assert_text(css(".stop-name"), "Shinagawa")
+    |> await_pending_writes(0)
+
+    assert [%Stop{name: "Shinagawa"}] = DB.read(Stop)
+  end
+
+  feature "writes once for several keystrokes", %{session: session, trip: trip} do
+    session
+    |> open_haneda(trip)
+    |> click(css("#stop_name"))
+    |> hold_write_requests()
+    |> assert_script(
+      """
+      ["S", "Sh", "Shi"].forEach((value) => type("name", value));
+      const typed = pendingWrites();
+
+      document.getElementById("stop_name").blur();
+      return [typed, pendingWrites()];
+      """,
+      [0, 1]
+    )
+    |> release_writes()
+    |> await_pending_writes(0)
+
+    assert [%Stop{name: "Shi"}] = DB.read(Stop)
+  end
+
+  feature "writes nothing more on leaving a field a pause already saved", %{
+    session: session,
+    trip: trip
+  } do
+    session
+    |> open_haneda(trip)
+    |> click(css("#stop_name"))
+    |> hold_write_requests()
+    |> assert_script(
+      """
+      type("name", "Shinagawa");
+      return pendingWrites();
+      """,
+      0
+    )
+    # Nothing but the pause saves here.
+    |> await_pending_writes(1)
+    |> assert_script(
+      """
+      document.getElementById("stop_name").blur();
+      return pendingWrites();
+      """,
+      1
+    )
+    |> release_writes()
+    |> await_pending_writes(0)
+
+    assert [%Stop{name: "Shinagawa"}] = DB.read(Stop)
+  end
+
+  feature "keeps a stop open that was opened while the panel slid out", %{
+    session: session,
+    trip: trip
+  } do
+    create_stop(trip, date: ~D[2026-03-29], name: "Ryokan")
+
+    session
+    |> open_haneda(trip)
+    |> assert_script(
+      """
+      document.querySelector(".ed-close").click();
+
+      [...document.querySelectorAll(".stop")]
+        .find((row) => row.textContent.includes("Ryokan"))
+        .click();
+
+      return text(".ed-title");
+      """,
+      "Ryokan"
+    )
+
+    # The slide takes 250 ms, and the stop is open right after the click either way.
+    Process.sleep(1_000)
+
+    assert_script(session, "return text('.editor:not(.away) .ed-title');", "Ryokan")
+  end
+
   @sessions 2
   feature "closes the editor when somebody else deletes the stop",
           %{sessions: [nora, tom], trip: trip} do
@@ -160,9 +345,33 @@ defmodule Offgrid.Features.StopCrudTest do
     |> refute_has(css(".pin"))
   end
 
+  # Runs the script with `@page_functions` in scope and asserts what it returns.
+  defp assert_script(session, script, expected) do
+    execute_script(session, @page_functions <> script, fn result ->
+      assert result == expected
+    end)
+  end
+
   # Backspaces rather than `fill_in/3`, whose clear fires no input event. Typing into an element
   # puts the caret after its text, so these take all of it.
   defp erase(session, query) do
     send_keys(session, query, List.duplicate(:backspace, 40))
+  end
+
+  # A stop with everything the page shows of one: a row with a time and a description, and a pin.
+  defp open_haneda(session, trip) do
+    create_stop(trip,
+      date: ~D[2026-03-28],
+      description: "Train to Shinagawa",
+      lat: 35.5494,
+      lng: 139.7798,
+      name: "Haneda arrival",
+      time: ~T[09:00:00]
+    )
+
+    session
+    |> sign_in(trip)
+    |> click(css(".stop", text: "Haneda arrival"))
+    |> assert_text(css(".ed-title"), "Haneda arrival")
   end
 end
